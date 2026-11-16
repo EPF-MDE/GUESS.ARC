@@ -2,6 +2,12 @@
 
 Prédiction des Events du chapitre n+1 de *One Piece* à partir des chapitres 1 à n (texte, Events, graphe de connaissances temporel).
 
+## Récit
+
+**Arc**:
+Collection de chapitres connectés entre eux, qui racontent une histoire complète avec une intrigue, des enjeux et un dénouement propres (Arlong Park Arc, Wano Country Arc). Chaque chapitre appartient à un seul Arc, lu dans le front-matter silver.
+_Avoid_: saga, partie
+
 ## Apparitions
 
 **Appearance**:
