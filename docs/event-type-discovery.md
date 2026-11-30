@@ -63,7 +63,8 @@ than paying again.
 
 ## Discovery model
 
-**`anthropic:claude-opus-5-5`** (`discovery_model` in `configs/events.json`).
+**`anthropic:claude-opus-5-5` at effort `high`** (`discovery_model` and
+`discovery_effort` in `configs/events.json`; the model's default effort is `medium`).
 
 - **Why it matters.** The frozen Taxonomy shapes every later step: extraction,
   validation and the model's prediction target. A weak list of types (too specific,
