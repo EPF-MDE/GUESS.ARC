@@ -43,7 +43,8 @@ candidate list a human reviews.
 
    The file is regenerated on every run (like `disguise_candidates.csv`): review
    decisions go into `event_types.json` (#119), not into this file. The target after
-   review is around 10–15 types.
+   review is around 10–15 types. A snapshot of the first run, readable on GitHub, is in
+   [event-type-candidates.md](event-type-candidates.md).
 
 ## Prompts and cache
 
