@@ -183,6 +183,37 @@ def test_anthropic_backend_asks_for_schema_constrained_json(tmp_path):
     assert "temperature" not in sent
 
 
+def test_the_effort_is_sent_and_is_part_of_the_cache_key(tmp_path):
+    sdk = FakeAnthropicSdk()
+    backend = AnthropicBackend("claude-opus-5-5", client=sdk, effort="high")
+    client = LlmClient(backend, cache_dir=tmp_path)
+
+    client.call(request())
+
+    assert sdk.requests[0]["output_config"]["effort"] == "high"
+    assert sdk.requests[0]["model"] == "claude-opus-5-5"
+    # Un autre effort donne d'autres réponses : il ne doit pas lire le même cache.
+    assert client.cache_path(request()).parts[-4] == "claude-opus-5-5.effort-high"
+    plain = LlmClient(AnthropicBackend("claude-opus-5-5", client=FakeAnthropicSdk()), cache_dir=tmp_path)
+    assert plain.cache_path(request()) != client.cache_path(request())
+
+
+def test_without_effort_none_is_sent(tmp_path):
+    sdk = FakeAnthropicSdk()
+    LlmClient(AnthropicBackend("claude-opus-5-5", client=sdk), cache_dir=tmp_path).call(request())
+    assert "effort" not in sdk.requests[0]["output_config"]
+
+
+def test_an_unknown_effort_is_reported():
+    with pytest.raises(ValueError, match="effort 'huge'"):
+        AnthropicBackend("claude-opus-5-5", effort="huge")
+
+
+def test_the_effort_comes_from_the_config(tmp_path):
+    config = write_config(tmp_path, discovery_model="anthropic:claude-opus-5-5", discovery_effort="high")
+    assert backend_from_config("discovery", config).model == "anthropic:claude-opus-5-5.effort-high"
+
+
 @pytest.mark.parametrize("stop_reason", ["refusal", "max_tokens"])
 def test_an_unfinished_anthropic_answer_is_an_error(tmp_path, stop_reason):
     sdk = FakeAnthropicSdk(text='{"events": [', stop_reason=stop_reason)

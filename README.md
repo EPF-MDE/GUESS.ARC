@@ -204,9 +204,16 @@ messages are in French, like the rest of the pipeline.
 ```json
 {
   "discovery_model": "anthropic:claude-opus-5-5",
+  "discovery_effort": "high",
   "extraction_model": ""
 }
 ```
+
+`<task>_effort` is optional (Anthropic only: `low`, `medium`, `high`, `xhigh`, `max`).
+It sets how deeply the model thinks; without it, the API uses the model's default
+(`medium` on Claude Opus 5.5). Discovery uses `high` because the frozen Taxonomy shapes
+every later step. The effort changes the answers, so it is part of the model in the
+cache key (`anthropic:claude-opus-5-5.effort-high`).
 
 `extraction_model` has **no default**: running the extraction on the 1193 chapters
 costs too much to happen with a model nobody chose. The team picks it by comparing

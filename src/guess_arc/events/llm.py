@@ -158,13 +158,22 @@ class AnthropicBackend:
     paramètre d'échantillonnage (erreur 400), sur tous les modèles. La reproductibilité vient
     du cache de LlmClient. Aucun repli (*fallback*) vers un autre modèle n'est demandé : la
     réponse doit venir du modèle nommé dans la clé du cache.
+
+    `effort` (low … max) règle la profondeur de réflexion ; sans lui, l'API applique le défaut
+    du modèle (medium sur Claude Opus 5.5). Il change les réponses, donc il fait partie de
+    l'identité du modèle dans la clé du cache : 'anthropic:claude-opus-5-5.effort-high'.
     """
 
     MAX_TOKENS = 16000
+    EFFORTS = ("low", "medium", "high", "xhigh", "max")
 
-    def __init__(self, model_name: str, client=None) -> None:
-        self.model = f"anthropic:{model_name}"
+    def __init__(self, model_name: str, client=None, effort: str | None = None) -> None:
+        if effort is not None and effort not in self.EFFORTS:
+            raise ValueError(f"effort {effort!r} inconnu ; valeurs possibles : {list(self.EFFORTS)}")
+        suffix = f".effort-{effort}" if effort else ""
+        self.model = f"anthropic:{model_name}{suffix}"
         self.model_name = model_name
+        self.effort = effort
         self._client = client
 
     def complete(self, prompt: str, schema: dict) -> str:
@@ -172,11 +181,14 @@ class AnthropicBackend:
             import anthropic  # ici seulement : construire le backend ne demande pas de clé
 
             self._client = anthropic.Anthropic()
+        output_config = {"format": {"type": "json_schema", "schema": schema}}
+        if self.effort:
+            output_config["effort"] = self.effort
         message = self._client.messages.create(
             model=self.model_name,
             max_tokens=self.MAX_TOKENS,
             messages=[{"role": "user", "content": prompt}],
-            output_config={"format": {"type": "json_schema", "schema": schema}},
+            output_config=output_config,
         )
         if message.stop_reason != "end_turn":
             raise StructuredOutputError(f"réponse interrompue (stop_reason {message.stop_reason!r})")
@@ -191,7 +203,8 @@ PROVIDERS = {"anthropic": AnthropicBackend}
 
 
 def backend_from_config(task: str, config_path: Path = EVENTS_CONFIG) -> Backend:
-    """Le backend du modèle que la config donne à `task` ('discovery' ou 'extraction')."""
+    """Le backend du modèle que la config donne à `task` ('discovery' ou 'extraction'), avec
+    l'effort `{task}_effort` s'il est réglé."""
     config = json.loads(config_path.read_text(encoding="utf-8"))
     key = f"{task}_model"
     if key not in config:
@@ -205,4 +218,5 @@ def backend_from_config(task: str, config_path: Path = EVENTS_CONFIG) -> Backend
     provider, name = split_model(config[key])
     if provider not in PROVIDERS:
         raise ValueError(f"fournisseur LLM inconnu {provider!r} ; fournisseurs connus : {sorted(PROVIDERS)}")
-    return PROVIDERS[provider](name)
+    effort = config.get(f"{task}_effort")
+    return PROVIDERS[provider](name, effort=effort) if effort else PROVIDERS[provider](name)
