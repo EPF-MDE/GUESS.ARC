@@ -25,7 +25,8 @@ src/guess_arc/
 │   ├── pipeline.py       # reads bronze, writes gold, CLI
 │   └── common_words.txt  # common words: link text starting with one of them is not an Alias
 └── events/               # Event type discovery and Event extraction (in progress)
-    └── llm.py            # pluggable LLM backend: config, schema validation, response cache
+    ├── llm.py            # pluggable LLM backend: config, schema validation, response cache
+    └── discovery.py      # Event type discovery: sample, proposals per chapter, merge, CLI
 configs/
 └── events.json           # LLM model of each Event task (no secrets)
 reference/                # versioned reference data
@@ -34,7 +35,8 @@ reference/                # versioned reference data
 ├── wiki_categories.json  # cache of the wiki's categories (Entity types)
 ├── type_overrides.csv    # Entity types set by hand
 ├── redirects.csv         # wiki redirects merged into their target's Canonical name
-└── disguises.csv         # Disguises confirmed by hand, with their Revelation
+├── disguises.csv         # Disguises confirmed by hand, with their Revelation
+└── discovery_sample.json # the ~30 chapters (1-800) read by Event type discovery
 scripts/quality/          # corpus quality checks (see QUALITY.md)
 tests/                    # network-free tests
 docs/adr/                 # architecture decision records
@@ -281,6 +283,18 @@ edited by hand) stops the run with `StructuredOutputError` naming the file: move
 out of `data/bronze/llm/` to make the call again. A malformed schema is reported
 before any call, so it costs nothing.
 
+## Event type discovery
+
+```bash
+python -m guess_arc.events.discovery --dry-run   # draws or reads the sample, no LLM call
+python -m guess_arc.events.discovery             # calls the discovery model (costs money)
+```
+
+Proposes candidate Event types for human review (#118, reviewed in #119). Reads the
+Scenes of `data/gold/entities/chapter_context.jsonl` (run `python -m guess_arc.entities`
+first) and writes `data/gold/events/event_type_candidates.csv`. How it works, the
+discovery model and why it was chosen: [docs/event-type-discovery.md](docs/event-type-discovery.md).
+
 ## Quality checks
 
 ```bash
@@ -316,7 +330,11 @@ corpus are skipped (`pytest -rs` shows why). The tests cover:
   Disguise candidates);
 - the LLM backend, with a fake backend that counts its calls and a fake Anthropic
   SDK client (no network): schema validation, the response cache and its
-  key (request settings included), corrupt cache files, the model chosen from the config, the request sent to Claude;
+  key (request settings included), corrupt cache files, the model chosen from the
+  config, the request sent to Claude;
+- Event type discovery, with a scripted fake backend: the seeded sample (≤ 800, one
+  chapter per slice), proposals per chapter, the merge (no proposal lost, duplicated
+  or invented), the candidate CSV, and a rerun served from the cache;
 - a check of every file in `data/bronze/` and `data/silver/`
   (skipped if the data hasn't been generated yet).
 
