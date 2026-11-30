@@ -95,7 +95,7 @@ Fait narratif survenu dans un chapitre, décrit par un Event type et ses Partici
 _Avoid_: événement nommé (Buster Call, Levely : ce sont des Entities), action, fait, relation
 
 **Event type**:
-Catégorie d'un Event (combat, alliance…), prise dans une liste fermée, figée et versionnée (`event_types.json`). Chaque Event type est soit orienté (des Sources vers des Targets), soit non orienté, une fois pour toutes. Il n'y a pas de type « Other » : un Event qui ne rentre dans aucun type n'est pas extrait.
+Catégorie d'un Event (combat, alliance…), prise dans la Taxonomy (`event_types.json`). Chaque Event type est soit orienté (des Sources vers des Targets), soit non orienté, une fois pour toutes. Il n'y a pas de type « Other » : un Event qui ne rentre dans aucun type n'est pas extrait.
 _Avoid_: catégorie, label
 
 **Participant**:
@@ -111,7 +111,7 @@ Moment d'un Event qui s'étend sur plusieurs chapitres, tel que le chapitre le m
 _Avoid_: statut, état
 
 **Taxonomy**:
-Liste fermée et versionnée des Event types, chacun avec sa définition et son orientation. Découverte par un LLM sur un échantillon de chapitres, relue par un humain, puis figée sous un numéro de version. Changer de version impose de ré-extraire tous les Events.
+Liste fermée et versionnée des Event types (`event_types.json`), chacun avec sa définition et son orientation. Découverte par un LLM sur un échantillon de chapitres, relue par un humain, puis figée sous un numéro de version. Changer de version impose de ré-extraire tous les Events.
 _Avoid_: ontologie, liste de types, Taxonomy Gold (ancienne approche abandonnée)
 
 **Prompt version**:
