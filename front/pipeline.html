@@ -1,0 +1,768 @@
+<title>GUESS.ARC Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: one column. Title, status legend, clickable diagram, step viewer, table of blocks */
+:root {
+  --bg: #f3f4f7;
+  --surface: #ffffff;
+  --sunken: #f7f8fa;
+  --fg: #16181d;
+  --muted: #5b6070;
+  --line: #d9dce4;
+  --accent: #2547c4;
+  --accent-soft: #e3eafc;
+  --done: #1f7a55;
+  --done-soft: #d8f0e3;
+  --wip: #a77a00;
+  --wip-soft: #fbefc0;
+  --todo: #7b8090;
+  --todo-soft: #eceef2;
+  --neg: #2f6fd6;
+  --pos: #d9622b;
+  --sans: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #12141a; --surface: #1b1e26; --sunken: #161920; --fg: #e8eaf0; --muted: #9ca2b3; --line: #2e323d;
+    --accent: #7d97ff; --accent-soft: #232c4a; --done: #4fc08d; --done-soft: #183427; --wip: #f2c94c; --wip-soft: #3a3115;
+    --todo: #8a90a0; --todo-soft: #252831; --neg: #5c9bff; --pos: #ff8a50;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #12141a; --surface: #1b1e26; --sunken: #161920; --fg: #e8eaf0; --muted: #9ca2b3; --line: #2e323d;
+  --accent: #7d97ff; --accent-soft: #232c4a; --done: #4fc08d; --done-soft: #183427; --wip: #f2c94c; --wip-soft: #3a3115;
+  --todo: #8a90a0; --todo-soft: #252831; --neg: #5c9bff; --pos: #ff8a50;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--sans); font-size: 15px; line-height: 1.55; }
+main {
+  max-width: 1080px; margin: 0 auto;
+  padding-block: 40px 56px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: flex; flex-direction: column; gap: 32px;
+}
+header { display: flex; flex-direction: column; gap: 8px; }
+.eyebrow { font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+h1 { margin: 0; font-size: clamp(26px, 4vw, 36px); line-height: 1.15; text-wrap: balance; }
+h2 { margin: 0; font-size: 19px; text-wrap: balance; }
+h3 { margin: 0; font-size: 15px; }
+p { margin: 0; max-width: 68ch; color: var(--muted); }
+code, .mono { font-family: var(--mono); font-size: 12.5px; }
+
+/* Progress summary */
+.progress { display: flex; flex-direction: column; gap: 10px; }
+.bar { display: flex; height: 10px; border-radius: 5px; overflow: hidden; background: var(--todo-soft); }
+.bar i { display: block; }
+.bar .b-done { background: var(--done); } .bar .b-wip { background: var(--wip); }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 13px; color: var(--muted); }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.dot { width: 11px; height: 11px; border-radius: 3px; display: inline-block; border: 1.5px solid; }
+.d-done { background: var(--done-soft); border-color: var(--done); }
+.d-wip { background: var(--wip-soft); border-color: var(--wip); }
+.d-todo { background: var(--todo-soft); border-color: var(--todo); border-style: dashed; }
+.d-data { background: var(--surface); border-color: var(--line); }
+
+/* Diagram */
+.diagram { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 28px 24px 20px; overflow-x: auto; display: flex; flex-direction: column; gap: 12px; }
+.diagram pre { margin: 0; display: flex; justify-content: center; min-width: 640px; }
+.diagram .hint { font-size: 13px; color: var(--muted); text-align: center; }
+.diagram g.node.done, .diagram g.node.wip, .diagram g.node.todo { cursor: pointer; }
+.diagram g.node.done:hover rect, .diagram g.node.wip:hover rect, .diagram g.node.todo:hover rect { filter: brightness(.96); }
+.diagram g.node.is-selected rect { stroke: var(--accent) !important; stroke-width: 3px !important; }
+.rule { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+/* Step chips */
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 13px var(--sans); padding: 6px 11px; border-radius: 6px; border: 1.5px solid; cursor: pointer; display: inline-flex; gap: 6px; align-items: center; color: var(--fg); }
+.chip .k { font-family: var(--mono); font-size: 11.5px; color: var(--muted); }
+.chip.s-done { background: var(--done-soft); border-color: var(--done); }
+.chip.s-wip { background: var(--wip-soft); border-color: var(--wip); }
+.chip.s-todo { background: var(--todo-soft); border-color: var(--todo); border-style: dashed; color: var(--muted); }
+.chip[aria-pressed="true"] { outline: 2.5px solid var(--accent); outline-offset: 1px; }
+.chip:focus-visible, button:focus-visible, a:focus-visible { outline: 2.5px solid var(--accent); outline-offset: 2px; }
+
+/* Viewer */
+.viewer { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; }
+.v-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; justify-content: space-between; padding: 20px 22px; border-bottom: 1px solid var(--line); }
+.v-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 380px; }
+.v-title .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pill { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; }
+.pill.s-done { color: var(--done); background: var(--done-soft); border-color: var(--done); }
+.pill.s-wip { color: var(--wip); background: var(--wip-soft); border-color: var(--wip); }
+.pill.s-todo { color: var(--todo); background: var(--todo-soft); border-color: var(--todo); }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, .btn { font: 500 13.5px var(--sans); padding: 8px 14px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--fg); cursor: pointer; text-decoration: none; display: inline-flex; gap: 7px; align-items: center; }
+button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
+button:disabled { opacity: .5; cursor: default; }
+.v-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 20px; }
+.cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.cmd code { background: var(--sunken); border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; color: var(--fg); user-select: all; }
+.cmd button { padding: 4px 9px; font-size: 12px; }
+.src-note { font-size: 12.5px; color: var(--muted); }
+
+.cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+@media (max-width: 760px) { .cols { grid-template-columns: minmax(0, 1fr); } }
+.box { border: 1px solid var(--line); border-radius: 8px; background: var(--sunken); display: flex; flex-direction: column; min-width: 0; }
+.box > .lbl { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 12px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
+.box pre { margin: 0; padding: 12px; font: 12px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; max-height: 360px; overflow: auto; color: var(--fg); }
+.log { font: 12.5px/1.7 var(--mono); padding: 12px; display: flex; flex-direction: column; min-height: 120px; }
+.log .ok { color: var(--done); }
+.log .dim { color: var(--muted); }
+
+/* Vectorisation */
+.scenes { display: flex; flex-direction: column; gap: 8px; }
+.scene { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--sunken); display: grid; grid-template-columns: 2.2em minmax(0, 1fr); gap: 4px 10px; transition: border-color .2s, background .2s; }
+.scene.active { border-color: var(--accent); background: var(--accent-soft); }
+.scene .n { font: 500 12px var(--mono); color: var(--muted); grid-row: span 3; }
+.scene .txt { font-size: 13px; color: var(--fg); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.scene.active .txt { -webkit-line-clamp: 6; }
+.scene .meta { display: flex; flex-wrap: wrap; gap: 4px 14px; font: 12px var(--mono); color: var(--muted); align-items: center; }
+.tok { flex: 0 0 120px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.tok i { display: block; height: 100%; background: var(--accent); }
+canvas.strip { width: 100%; height: 18px; display: block; border-radius: 3px; background: var(--line); }
+canvas.strip.big { height: 34px; }
+.final { display: flex; flex-direction: column; gap: 8px; }
+.scale { display: flex; justify-content: space-between; font: 11.5px var(--mono); color: var(--muted); }
+.nb { display: flex; flex-direction: column; }
+.nb div { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 4.5em; gap: 10px; padding: 7px 12px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.nb div:last-child { border-bottom: 0; }
+.nb .c { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
+.nb .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nb .s { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
+canvas.map { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; display: block; }
+
+/* Entities */
+.ent-text { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.65; padding: 12px; max-height: 420px; overflow: auto; }
+.ent-text p { color: var(--fg); max-width: none; opacity: .45; transition: opacity .25s; }
+.ent-text p.seen { opacity: 1; }
+mark { background: none; color: inherit; border-radius: 3px; padding: 0 1px; }
+.ent-text p.seen mark.link { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); }
+.ent-text p.seen mark.alias { box-shadow: inset 0 -2px 0 var(--wip); background: var(--wip-soft); }
+.ent-text p.seen mark.out { box-shadow: inset 0 -1px 0 var(--todo); }
+.counters { display: flex; gap: 22px; flex-wrap: wrap; }
+.counter { display: flex; flex-direction: column; }
+.counter b { font: 600 22px var(--mono); font-variant-numeric: tabular-nums; }
+.counter span { font-size: 12px; color: var(--muted); }
+.reg { display: flex; flex-direction: column; gap: 10px; padding: 12px; max-height: 420px; overflow: auto; }
+.reg .grp { display: flex; flex-direction: column; gap: 6px; }
+.reg .grp h4 { margin: 0; font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.reg .tags { display: flex; flex-wrap: wrap; gap: 5px; }
+.tag { font-size: 12.5px; padding: 2px 8px; border-radius: 5px; border: 1px solid var(--line); background: var(--surface); }
+.tag small { color: var(--muted); }
+.tag.new { border-color: var(--accent); }
+
+/* Trace: animation on the left, real source code on the right */
+.trace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 860px) { .trace { grid-template-columns: minmax(0, 1fr); } }
+.code { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
+.code .src { position: relative; padding-block: 8px; max-height: 440px; overflow: auto; font: 12px/1.6 var(--mono); }
+.code .lines { width: max-content; min-width: 100%; }
+.code .ln { display: grid; grid-template-columns: 3.4em auto; padding-right: 14px; white-space: pre; transition: background .25s; }
+.code .ln .no { color: var(--muted); text-align: right; padding-right: 12px; user-select: none; }
+.code .ln.hl { background: var(--wip-soft); box-shadow: inset 3px 0 0 var(--wip); }
+.code .kw { color: var(--accent); font-weight: 500; }
+.code .str { color: var(--done); }
+.code .com { color: var(--muted); font-style: italic; }
+.code .step { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--fg); min-height: 3.2em; }
+
+/* Placeholder for steps without output */
+.empty { border: 1.5px dashed var(--line); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.tickets { display: flex; flex-direction: column; }
+.tickets a { display: grid; grid-template-columns: 4em 6.5em minmax(0, 1fr); gap: 10px; padding: 7px 0; border-bottom: 1px solid var(--line); color: var(--fg); text-decoration: none; font-size: 13.5px; }
+.tickets a:hover span:last-child { text-decoration: underline; }
+.tickets a:last-child { border-bottom: 0; }
+.tickets .c { font-family: var(--mono); color: var(--muted); }
+
+/* Table */
+section { display: flex; flex-direction: column; gap: 16px; }
+.table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { text-align: left; vertical-align: top; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--sunken); }
+tr:last-child td { border-bottom: 0; }
+th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+td.n { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; width: 2.5em; }
+td b { font-weight: 600; }
+tr.s-todo td { color: var(--muted); }
+footer { font-size: 13px; color: var(--muted); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<main>
+  <header>
+    <span class="eyebrow">GUESS.ARC</span>
+    <h1>Prédire les événements du chapitre t+1 de One Piece</h1>
+    <p>Chaque bloc transforme des données en d'autres données. Le modèle ne voit que les chapitres 1 à t&nbsp;; le chapitre t+1 sert uniquement à noter la prédiction.</p>
+  </header>
+
+  <div class="progress">
+    <div class="bar" id="bar" aria-hidden="true"></div>
+    <div class="legend" aria-label="Légende">
+      <span><i class="dot d-done"></i><span id="n-done">Terminé</span></span>
+      <span><i class="dot d-wip"></i><span id="n-wip">En cours</span></span>
+      <span><i class="dot d-todo"></i><span id="n-todo">Pas commencé</span></span>
+      <span><i class="dot d-data"></i>Données</span>
+    </div>
+  </div>
+
+  <div class="diagram">
+<pre class="mermaid">
+%%{init: {"flowchart": {"nodeSpacing": 45, "rankSpacing": 60, "padding": 20, "diagramPadding": 16, "htmlLabels": true, "wrappingWidth": 600, "subGraphTitleMargin": {"top": 10, "bottom": 14}}}}%%
+flowchart TD
+  WIKI[("Wiki One Piece (Fandom EN)")]
+  REF[("Données de référence : personnages, îles, fruits du démon")]
+
+  subgraph PAST["Chapitres 1 … t · ce que le modèle a le droit de voir"]
+    direction TB
+    ING["0 · Ingestion"]
+    BRONZE[("Bronze : pages brutes du wiki")]
+    SILVER[("Silver : un résumé propre par chapitre")]
+    VEC["1 · Vectorisation du texte"]
+    ENT["2 · Extraction des entités"]
+    EVT["3 · Extraction des événements"]
+    V1[("Un vecteur par chapitre")]
+    REG[("Registry(t) : entités connues au chapitre t")]
+    E1[("Événements de chaque chapitre")]
+    KG["4 · Knowledge Graph"]
+    KGT[("KG(t) · qui est lié à qui")]
+    NAR["5 · État narratif"]
+    NART[("État de l'histoire au chapitre t")]
+    FUS["6 · Fusion"]
+    XT[("Un vecteur combiné par chapitre")]
+    GRU["7 · GRU"]
+    HT[("Mémoire de l'histoire h(t)")]
+    CLF["8 · Classifieur de prédiction"]
+    PRED[("Top-K événements prédits pour t+1")]
+  end
+
+  subgraph FUTURE["Chapitre t+1 · réponse cachée, sert seulement à noter"]
+    direction TB
+    EVT9["9 · Extraction des événements (même outil qu'en 3)"]
+    TRUTH[("Vrais événements de t+1")]
+  end
+
+  EVAL["10 · Évaluation"]
+  SCORE[("Score · F1, Precision@K")]
+
+  WIKI --> ING
+  ING --> BRONZE --> SILVER
+  SILVER --> VEC --> V1
+  BRONZE --> ENT
+  REF --> ENT
+  ENT --> REG
+  SILVER --> EVT
+  REG --> EVT
+  EVT --> E1
+  REG --> KG
+  E1 --> KG
+  KG --> KGT
+  E1 --> NAR
+  KGT --> NAR
+  NAR --> NART
+  V1 --> FUS
+  E1 --> FUS
+  KGT --> FUS
+  NART --> FUS
+  FUS --> XT --> GRU --> HT --> CLF --> PRED
+  WIKI -. "chapitre t+1" .-> EVT9 --> TRUTH
+  PRED --> EVAL
+  TRUTH --> EVAL
+  EVAL --> SCORE
+
+  classDef done fill:#d8f0e3,stroke:#1f7a55,stroke-width:2px,color:#0f3d2a,font-weight:600
+  classDef wip fill:#fbefc0,stroke:#c99a06,stroke-width:2px,color:#4a3700,font-weight:600
+  classDef todo fill:#eceef2,stroke:#9ba0ad,stroke-width:1.5px,stroke-dasharray:5 4,color:#6b7080
+  classDef data fill:#ffffff,stroke:#b9bdc9,stroke-width:1px,color:#2d3140
+  classDef datatodo fill:#f6f7f9,stroke:#c3c7d1,stroke-width:1px,stroke-dasharray:4 4,color:#8a8f9c
+
+  class ING,VEC,ENT done
+  class EVT,EVT9 wip
+  class KG,NAR,FUS,GRU,CLF,EVAL todo
+  class WIKI,REF,BRONZE,SILVER,V1,REG,E1,TRUTH data
+  class KGT,NART,XT,HT,PRED,SCORE datatodo
+</pre>
+    <div class="hint">Clique sur une étape pour voir ce qu'elle produit sur un vrai chapitre.</div>
+  </div>
+
+  <nav class="chips" id="chips" aria-label="Étapes"></nav>
+
+  <article class="viewer" id="viewer" aria-live="polite">
+    <div class="v-head">
+      <div class="v-title">
+        <div class="row"><span class="pill" id="v-pill"></span><span class="mono" id="v-num" style="color:var(--muted)"></span></div>
+        <h2 id="v-name"></h2>
+        <p id="v-desc"></p>
+      </div>
+      <div class="actions" id="v-actions"></div>
+    </div>
+    <div class="v-body" id="v-body"></div>
+  </article>
+
+  <p class="rule">Aucune information postérieure au chapitre t n'entre dans le modèle.</p>
+
+  <section>
+    <h2>Les blocs, un par un</h2>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>#</th><th>Bloc</th><th>Statut</th><th>Entrée</th><th>Sortie</th></tr></thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>Les expériences activent les blocs un par un (texte seul, puis + événements, + Knowledge Graph, + GRU) pour mesurer ce que chacun apporte au score. Entraînement sur les premiers chapitres, test sur les suivants. Démonstrations : sorties réelles du pipeline sur le chapitre 1, générées le 1<sup>er</sup> décembre 2026.</footer>
+</main>
+
+<script>
+(function () {
+  var REPO = "https://github.com/EPF-MDE/GUESS.ARC";
+  var LOCAL = "C:/Users/tangu/OneDrive/Documents/EPF/5A/GUESS.ARC/";
+  function vsc(branch, path) { return "https://vscode.dev/github/EPF-MDE/GUESS.ARC/blob/" + branch + "/" + path; }
+  // Branche locale au moment de la publication : seuls ses fichiers existent sur le disque.
+  var HERE = { "main": 1, "exctraction/entities": 1 };
+  function vscLocal(branch, path, line) { return "vscode://file/" + (HERE[branch] ? LOCAL + path + (line ? ":" + line : "") : LOCAL.replace(/\/$/, "")); }
+  var vsBtn = null;
+  function issue(n) { return REPO + "/issues/" + n; }
+
+  var STEPS = [
+    { id: "ING", n: 0, name: "Ingestion", status: "done", inp: "API du wiki Fandom anglais", out: "Bronze (pages brutes) et silver (un fichier propre par chapitre, ~1 194 chapitres)",
+      desc: "Télécharge la page du chapitre sur le wiki, l'archive telle quelle (bronze) puis en tire un résumé propre au format Markdown (silver).",
+      file: ["main", "src/guess_arc/ingestion/pipeline.py"], cmd: "python -m guess_arc.ingestion", demo: "ing" },
+    { id: "VEC", n: 1, name: "Vectorisation du texte", status: "done", inp: "Résumés de la silver", out: "Un vecteur par chapitre, plus un rapport qualité",
+      desc: "Découpe le Long Summary en scènes, encode chaque scène avec un encodeur gelé (bge-small, 384 dimensions), puis fait la moyenne pondérée par le nombre de tokens.",
+      file: ["dataset/vectorisation", "src/guess_arc/vectorisation/pipeline.py"], cmd: "python -m guess_arc.vectorisation", demo: "vec" },
+    { id: "ENT", n: 2, name: "Extraction des entités", status: "done", inp: "Bronze et données de référence", out: "Registry(t) : entités connues du lecteur au chapitre t, avec leurs noms et types",
+      desc: "Repère les personnages, groupes et lieux cités dans le chapitre (liens du wiki, puis noms déjà connus), et construit Registry(t), ce que le lecteur connaît au chapitre t.",
+      file: ["exctraction/entities", "src/guess_arc/entities/extraction.py"], cmd: "python -m guess_arc.entities", demo: "ent",
+      tickets: [[137, "ouvert", "Liens des notes de bas de page comptés comme Mentions"], [136, "ouvert", "Remplir reference/disguises.csv avec les Disguises confirmés"]] },
+    { id: "EVT", n: 3, name: "Extraction des événements", status: "wip", inp: "Résumés de la silver et Registry(t)", out: "Événements de chaque chapitre : type et participants (via LLM)",
+      desc: "Un LLM lit le résumé du chapitre et liste ses événements (combat, révélation, recrutement…) avec leurs participants, pris dans Registry(t).",
+      file: ["events/llm-backend", "src/guess_arc/events"], demo: "evt",
+      tickets: [[116, "fermé", "Glossaire des événements, ADR 0004 et contexte du chapitre"], [117, "en cours", "Backend LLM interchangeable, température 0 et cache"], [118, "ouvert", "Découverte automatique des types d'événements"], [119, "ouvert", "Relire et figer la taxonomie v1"], [120, "ouvert", "Extraire les événements d'un chapitre de bout en bout"], [121, "ouvert", "Échantillon de validation et outil d'annotation"], [125, "ouvert", "Extraction complète des chapitres 1 à 1193"]] },
+    { id: "KG", n: 4, name: "Knowledge Graph", status: "todo", inp: "Entités et événements des chapitres 1 … t", out: "KG(t) : relations entre entités au chapitre t",
+      desc: "Relie les entités entre elles à partir des événements : qui combat qui, qui appartient à quel équipage, à la date t." },
+    { id: "NAR", n: 5, name: "État narratif", status: "todo", inp: "Événements et KG(t)", out: "État de l'histoire au chapitre t (qui est actif, quels conflits sont en cours)",
+      desc: "Résume où en est l'histoire au chapitre t : personnages actifs, conflits ouverts, arc en cours." },
+    { id: "FUS", n: 6, name: "Fusion", status: "todo", inp: "Sorties des blocs 1, 3, 4 et 5", out: "Un vecteur combiné par chapitre",
+      desc: "Concatène, chapitre par chapitre, le vecteur du texte, les événements, le KG et l'état narratif en une seule entrée X(t)." },
+    { id: "GRU", n: 7, name: "GRU", status: "todo", inp: "Les vecteurs combinés, dans l'ordre des chapitres", out: "Mémoire h(t) : résumé de l'histoire jusqu'au chapitre t",
+      desc: "Lit les X(t) dans l'ordre et met à jour une mémoire h(t) de l'histoire." },
+    { id: "CLF", n: 8, name: "Classifieur de prédiction", status: "todo", inp: "Mémoire h(t)", out: "Top-K des événements prédits pour t+1",
+      desc: "À partir de h(t), classe les types d'événements les plus probables au chapitre suivant." },
+    { id: "EVT9", n: 9, name: "Extraction des événements (t+1)", status: "wip", inp: "Résumé du chapitre t+1", out: "Vrais événements de t+1, même outil qu'au bloc 3",
+      desc: "Même outil que l'étape 3, appliqué au chapitre t+1 pour obtenir la réponse attendue. Avance au même rythme que l'étape 3.", same: "EVT" },
+    { id: "EVAL", n: 10, name: "Évaluation", status: "todo", inp: "Événements prédits et vrais événements", out: "Score : F1, Precision@K",
+      desc: "Compare les événements prédits aux vrais événements de t+1 : F1 et Precision@K." }
+  ];
+  var BY = {}; STEPS.forEach(function (s) { BY[s.id] = s; });
+  var LABEL = { done: "Terminé", wip: "En cours", todo: "Pas commencé" };
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var current = null, runToken = 0;
+  var cache = {};
+
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) { if (k === "text") e.textContent = attrs[k]; else if (k === "html") e.innerHTML = attrs[k]; else e.setAttribute(k, attrs[k]); }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return e;
+  }
+  function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+  function wait(ms, tok) { return new Promise(function (res, rej) { setTimeout(function () { tok === runToken ? res() : rej("stop"); }, reduce ? 0 : ms); }); }
+  function load(name) { if (!cache[name]) cache[name] = fetch(name).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); return cache[name]; }
+
+  // Progress bar + counts
+  (function () {
+    var c = { done: 0, wip: 0, todo: 0 };
+    STEPS.forEach(function (s) { c[s.status]++; });
+    var bar = document.getElementById("bar");
+    ["done", "wip"].forEach(function (k) { bar.appendChild(el("i", { class: "b-" + k, style: "width:" + (100 * c[k] / STEPS.length) + "%" })); });
+    document.getElementById("n-done").textContent = "Terminé (" + c.done + ")";
+    document.getElementById("n-wip").textContent = "En cours (" + c.wip + ")";
+    document.getElementById("n-todo").textContent = "Pas commencé (" + c.todo + ")";
+  })();
+
+  // Chips + table
+  var chips = document.getElementById("chips"), tbody = document.getElementById("tbody");
+  STEPS.forEach(function (s) {
+    var b = el("button", { class: "chip s-" + s.status, type: "button", "data-id": s.id, "aria-pressed": "false", title: LABEL[s.status] }, [el("span", { class: "k", text: String(s.n) }), s.name]);
+    b.addEventListener("click", function () { select(s.id, true); });
+    chips.appendChild(b);
+    var tr = el("tr", { class: "s-" + s.status, "data-id": s.id }, [
+      el("td", { class: "n", text: String(s.n) }), el("td", null, [el("b", { text: s.name })]),
+      el("td", null, [el("span", { class: "pill s-" + s.status, text: LABEL[s.status] })]),
+      el("td", { text: s.inp }), el("td", { text: s.out })]);
+    tr.addEventListener("click", function () { select(s.id, true); });
+    tbody.appendChild(tr);
+  });
+
+  // Diagram clicks (mermaid re-renders on theme change, so delegate)
+  var diagram = document.querySelector(".diagram");
+  function nodeId(g) { var m = /flowchart-([A-Za-z0-9]+)-\d+$/.exec(g.id || ""); return m && m[1]; }
+  diagram.addEventListener("click", function (e) {
+    var g = e.target.closest && e.target.closest("g.node");
+    var id = g && nodeId(g);
+    if (id && BY[id]) select(id, true);
+  });
+  function markDiagram() {
+    diagram.querySelectorAll("g.node").forEach(function (g) { g.classList.toggle("is-selected", nodeId(g) === current); });
+  }
+  new MutationObserver(markDiagram).observe(diagram, { childList: true, subtree: true });
+
+  function select(id, scroll) {
+    if (!BY[id]) return;
+    current = id; runToken++;
+    chips.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", String(c.getAttribute("data-id") === id)); });
+    markDiagram();
+    try { history.replaceState(null, "", "#step-" + BY[id].n); } catch (e) {}
+    render(BY[id]);
+    if (scroll) document.getElementById("viewer").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
+  }
+
+  function copyBtn(text) {
+    var b = el("button", { type: "button", text: "Copier" });
+    b.addEventListener("click", function () {
+      var done = function () { b.textContent = "Copié"; setTimeout(function () { b.textContent = "Copier"; }, 1400); };
+      try { navigator.clipboard.writeText(text).then(done, function () { b.previousSibling && window.getSelection().selectAllChildren(b.previousSibling); }); }
+      catch (e) { window.getSelection().selectAllChildren(b.previousSibling); }
+    });
+    return b;
+  }
+
+  function render(s) {
+    var pill = document.getElementById("v-pill");
+    pill.className = "pill s-" + s.status; pill.textContent = LABEL[s.status];
+    document.getElementById("v-num").textContent = "Étape " + s.n;
+    document.getElementById("v-name").textContent = s.name;
+    document.getElementById("v-desc").textContent = s.desc;
+    var actions = document.getElementById("v-actions"); actions.innerHTML = "";
+    var body = document.getElementById("v-body"); body.innerHTML = "";
+    var demo = s.demo || (s.same && BY[s.same].demo);
+    var src = s.file || (s.same && BY[s.same].file);
+    vsBtn = null;
+    if (demo === "ing" || demo === "vec" || demo === "ent") {
+      var run = el("button", { class: "primary", type: "button", text: "▶ Lancer sur le chapitre 1" });
+      actions.appendChild(run);
+      run.addEventListener("click", function () { DEMOS[demo](body, true); });
+    }
+    if (src) {
+      actions.appendChild(vsBtn = el("a", { class: "btn", href: vscLocal(src[0], src[1]), target: "_blank", rel: "noopener", text: HERE[src[0]] ? "Ouvrir dans VS Code" : "Ouvrir le repo dans VS Code" }));
+      actions.appendChild(el("a", { href: vsc(src[0], src[1]), target: "_blank", rel: "noopener", style: "font-size:13px;color:var(--muted)", text: "version web ↗" }));
+    }
+    if (s.cmd) {
+      var code = el("code", { text: s.cmd });
+      body.appendChild(el("div", { class: "cmd" }, ["Relancer en local, depuis la racine du repo :", code, copyBtn(s.cmd)]));
+    }
+    if (src) {
+      var sw = "git switch " + src[0];
+      if (!HERE[src[0]]) body.appendChild(el("div", { class: "cmd" }, ["Le code est sur la branche", el("code", { text: src[0] }), "· change de branche puis ouvre", el("code", { text: src[1] }), ":", el("code", { text: sw }), copyBtn(sw)]));
+    }
+    if (demo && DEMOS[demo]) DEMOS[demo](body, false);
+    else body.appendChild(el("div", { class: "empty" }, [el("h3", { text: "Pas encore commencé" }), el("p", { text: "Cette étape dépend des sorties des étapes précédentes. Rien à montrer pour l'instant." })]));
+  }
+
+  function ticketList(list) {
+    return el("div", { class: "tickets" }, list.map(function (t) {
+      return el("a", { href: issue(t[0]), target: "_blank", rel: "noopener" }, [el("span", { class: "c", text: "#" + t[0] }), el("span", { class: "pill s-" + (t[1] === "fermé" ? "done" : t[1] === "en cours" ? "wip" : "todo"), text: t[1], style: "justify-self:start" }), el("span", { text: t[2] })]);
+    }));
+  }
+
+  function errorBox(body, what) {
+    body.appendChild(el("div", { class: "empty" }, [el("h3", { text: "Données introuvables" }), el("p", { text: "Le fichier " + what + " publié avec la page n'a pas pu être chargé. Recharge la page." })]));
+  }
+
+  // ---------- Demos ----------
+  var DEMOS = {};
+
+  // Code panel: shows the real source, highlights the lines doing the current phase
+  function hiPy(t) {
+    t = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    return t.replace(/(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(def|return|if|else|elif|for|in|while|not|and|or|import|from|class|None|True|False|try|except|raise|lambda|with|continue|break|is)\b/g,
+      function (m, c, s, k) { return c ? '<span class="com">' + c + "</span>" : s ? '<span class="str">' + s + "</span>" : '<span class="kw">' + k + "</span>"; });
+  }
+  function codePanel(CODE) {
+    var l1 = el("span"), l2 = el("span");
+    var lines = el("div", { class: "lines" });
+    var src = el("div", { class: "src" }, [lines]);
+    var cap = el("div", { class: "step" });
+    var box = el("div", { class: "box code" }, [el("div", { class: "lbl" }, [l1, l2]), src, cap]);
+    var curKey = null;
+    function show(key, pats, caption) {
+      var snip = CODE[key];
+      if (key !== curKey) {
+        curKey = key; lines.innerHTML = "";
+        snip.lines.forEach(function (t, i) { lines.appendChild(el("div", { class: "ln" }, [el("span", { class: "no", text: String(snip.start + i) }), el("span", { html: hiPy(t) || " " })])); });
+        l1.textContent = snip.path.replace("src/guess_arc/", "");
+        l2.textContent = "branche " + snip.branch;
+      }
+      var first = -1;
+      Array.prototype.forEach.call(lines.children, function (d, i) {
+        var on = pats.some(function (p) { return snip.lines[i].indexOf(p) >= 0; });
+        d.classList.toggle("hl", on); if (on && first < 0) first = i;
+      });
+      cap.textContent = caption || "";
+      if (first >= 0) src.scrollTop = Math.max(0, lines.children[first].offsetTop - src.clientHeight / 3);
+      if (vsBtn) vsBtn.href = vscLocal(snip.branch, snip.path, snip.start + Math.max(0, first));
+    }
+    return { el: box, show: show };
+  }
+  function fail(slot, what) { return function () { slot.innerHTML = ""; errorBox(slot, what); }; }
+
+  // 0 · Ingestion
+  DEMOS.ing = function (body, animate) {
+    var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:16px" }));
+    Promise.all([load("data/ent_1.json"), load("data/code.json")]).then(function (r) {
+      var d = r[0], tok = runToken;
+      slot.innerHTML = "";
+      var code = codePanel(r[1]);
+      var sections = (d.wikitext.match(/^==\s*([^=]+?)\s*==\s*$/gm) || []).map(function (h) { return h.replace(/=/g, "").trim(); });
+      var longSum = (d.silver.split("## Long Summary")[1] || "").split(/\n## /)[0];
+      var words = longSum.split(/\s+/).filter(Boolean).length;
+      var nScenes = longSum.split(/\n\s*\n/).filter(function (p) { return p.trim(); }).length;
+      var file = "chapter_" + String(d.chapter).padStart(4, "0") + ".md";
+      var phases = [
+        ["dim", "GET onepiece.fandom.com/api.php  titles=Chapter " + d.chapter, "ing_fetch", ['"titles": "|".join(titles)', "session.get(API, params=params"], "Une requête à l'API du wiki rapporte le wikitext et l'identifiant de révision."],
+        ["", "revid " + d.revid + " · révisée le " + d.timestamp.slice(0, 10), "ing_loop", ['rev = page["revisions"][0]', 'revid = rev["revid"]'], "On garde la révision : si elle n'a pas changé la semaine suivante, le chapitre n'est pas retraité."],
+        ["", "bronze ← " + d.wikitext.length.toLocaleString("fr-FR") + " caractères de wikitext", "ing_loop", ["archive[num] = {", '"number": num', '"revid": revid', '"timestamp": ts', '"wikitext": wikitext'], "La page brute est archivée telle quelle dans le bronze."],
+        ["", "sections : " + sections.join(", "), "ing_parse", ['section(wikitext, "Long Summary")', 'section(wikitext, "Chapter Notes")', 'section(wikitext, "Characters")', 'section(wikitext, "Short Summary")'], "Le parseur découpe la page en sections."],
+        ["", "arc : " + d.arc, "ing_parse", ["arc = ARC_RE.search(wikitext)"], "L'arc est lu dans le modèle de page du wiki."],
+        ["", "Long Summary : " + words + " mots, " + nScenes + " paragraphes", "ing_parse", ["long_s = strip_markup("], "Le Long Summary est nettoyé de la syntaxe wiki (liens, modèles, références)."],
+        [d.complete ? "ok" : "", "complete: " + d.complete, "ing_parse", ["complete=len(long_s) >= 300"], "Moins de 300 caractères : la page est une ébauche, elle sera repassée."],
+        ["ok", "silver → data/silver/" + file, "ing_silver", ["path = silver_dir /", "path.write_text(render_markdown(ch)"], "Le chapitre propre est écrit en Markdown dans la silver."]
+      ];
+      var log = el("div", { class: "log" });
+      var bronze = el("pre", { text: d.wikitext });
+      var silver = el("pre", { text: animate ? "" : d.silver });
+      slot.appendChild(el("div", { class: "trace" }, [
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Journal" }), el("span", { text: "chapitre " + d.chapter + " · " + d.title })]), log]),
+        code.el]));
+      slot.appendChild(el("div", { class: "cols" }, [
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Bronze · wikitext brut" }), el("span", { text: "data/bronze/chapters.jsonl" })]), bronze]),
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Silver · Markdown" }), el("span", { text: file })]), silver])]));
+      function phase(p) { log.appendChild(el("div", { class: p[0], text: p[1] })); code.show(p[2], p[3], p[4]); }
+      if (!animate) { phases.forEach(phase); return; }
+      var pr = Promise.resolve();
+      phases.forEach(function (p, i) { pr = pr.then(function () { return wait(i === 0 ? 150 : 1100, tok); }).then(function () { phase(p); }); });
+      d.silver.split(/(?=\n## )/).forEach(function (part) { pr = pr.then(function () { return wait(350, tok); }).then(function () { silver.textContent += part; silver.scrollTop = silver.scrollHeight; }); });
+      pr.catch(function () {});
+    }, fail(slot, "ent_1.json"));
+  };
+
+  // 1 · Vectorisation
+  function drawStrip(cv, vec, max) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth || 600, h = cv.clientHeight || 18;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+    var neg = css("--neg"), pos = css("--pos"), bw = w / vec.length;
+    ctx.fillStyle = css("--sunken"); ctx.fillRect(0, 0, w, h);
+    for (var i = 0; i < vec.length; i++) {
+      ctx.globalAlpha = Math.pow(Math.min(1, Math.abs(vec[i]) / max), 0.8);
+      ctx.fillStyle = vec[i] < 0 ? neg : pos;
+      ctx.fillRect(i * bw, 0, Math.ceil(bw), h);
+    }
+    ctx.globalAlpha = 1;
+  }
+  function drawMap(cv, d) {
+    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+    var xs = d.map.map(function (p) { return p.x; }), ys = d.map.map(function (p) { return p.y; });
+    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+    var pad = 14;
+    function X(v) { return pad + (v - x0) / (x1 - x0) * (w - 2 * pad); }
+    function Y(v) { return h - pad - (v - y0) / (y1 - y0) * (h - 2 * pad); }
+    var nb = {}; d.neighbours.forEach(function (n) { nb[n.chapter] = 1; });
+    ctx.fillStyle = css("--sunken"); ctx.fillRect(0, 0, w, h);
+    var muted = css("--todo");
+    d.map.forEach(function (p) { if (p.c === d.chapter || nb[p.c]) return; ctx.globalAlpha = .35; ctx.fillStyle = muted; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2, 0, 7); ctx.fill(); });
+    ctx.globalAlpha = 1; ctx.fillStyle = css("--accent");
+    d.map.forEach(function (p) { if (!nb[p.c]) return; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 3.5, 0, 7); ctx.fill(); });
+    var f = d.map.filter(function (p) { return p.c === d.chapter; })[0];
+    if (f) {
+      ctx.fillStyle = css("--pos"); ctx.strokeStyle = css("--fg"); ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), 6, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = css("--fg"); ctx.font = "500 12px " + css("--mono");
+      var lx = X(f.x) + 10; if (lx + 50 > w) lx = X(f.x) - 56;
+      ctx.fillText("ch. " + d.chapter, lx, Y(f.y) + 4);
+    }
+  }
+  DEMOS.vec = function (body, animate) {
+    var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:18px" }));
+    Promise.all([load("data/vec_1.json"), load("data/code.json")]).then(function (r) {
+      var d = r[0], tok = runToken;
+      slot.innerHTML = "";
+      var code = codePanel(r[1]);
+      var max = 0; d.chunks.forEach(function (c) { c.vector.forEach(function (v) { max = Math.max(max, Math.abs(v)); }); });
+      max *= 0.6;
+      slot.appendChild(el("p", { class: "src-note", text: "Chapitre " + d.chapter + " · " + d.title + " · " + d.scenes.length + " scènes, " + d.chunks.length + " chunks · encodeur " + d.model + " (fenêtre " + d.max_tokens + " tokens, " + d.dim + " dimensions). Le code envoie toutes les scènes à l'encodeur en un seul lot ; l'animation les montre une par une." }));
+      var list = el("div", { class: "scenes" });
+      var rows = d.chunks.map(function (c) {
+        var cv = el("canvas", { class: "strip", "aria-label": "Vecteur de la scène " + (c.scene + 1) });
+        var split = d.chunks.filter(function (x) { return x.scene === c.scene; }).length > 1;
+        var row = el("div", { class: "scene" }, [
+          el("span", { class: "n", text: "S" + (c.scene + 1) + (split ? "." + (c.chunk + 1) : "") }),
+          el("div", { class: "txt", text: c.text }),
+          el("div", { class: "meta" }, [
+            el("span", { class: "tok", title: c.tokens + " tokens sur " + d.max_tokens }, [el("i", { style: "width:" + Math.min(100, 100 * c.tokens / d.max_tokens) + "%" })]),
+            el("span", { text: c.tokens + " / " + d.max_tokens + " tokens" }),
+            el("span", { text: "poids " + (100 * c.weight).toFixed(1) + " %" }),
+            el("span", { text: "cos(final) " + c.cos_final.toFixed(2) })]),
+          cv]);
+        list.appendChild(row);
+        return { row: row, cv: cv, c: c, split: split };
+      });
+      slot.appendChild(el("div", { class: "trace" }, [
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Scènes → vecteurs" }), el("span", { text: "bleu < 0 < orange" })]), el("div", { style: "padding:12px" }, [list])]),
+        code.el]));
+      slot.appendChild(el("p", { class: "src-note", text: "Chaque bande est un vecteur de 384 nombres : une fine barre par dimension, orange si la valeur est positive, bleue si elle est négative, plus foncée quand elle est grande. Deux bandes qui se ressemblent viennent de textes de sens proche." }));
+
+      var finalCv = el("canvas", { class: "strip big", "aria-label": "Chapter embedding final" });
+      var first = el("div", { class: "mono", style: "color:var(--muted);font-size:12px;word-break:break-all" });
+      var finalBox = el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Chapter embedding · moyenne pondérée par tokens, puis norme 1" }), el("span", { text: d.pooling })]),
+        el("div", { class: "final", style: "padding:12px" }, [finalCv, el("div", { class: "scale" }, [el("span", { text: "dim 0" }), el("span", { text: "dim " + (d.dim - 1) })]), first])]);
+      slot.appendChild(finalBox);
+      var nbList = el("div", { class: "nb" }, d.neighbours.map(function (n) { return el("div", null, [el("span", { class: "c", text: "ch. " + n.chapter }), el("span", { class: "t", title: n.title + " · " + n.arc, text: n.title }), el("span", { class: "s", text: n.cos.toFixed(3) })]); }));
+      var map = el("canvas", { class: "map", "aria-label": "Carte de tous les chapitres, projection en 2 dimensions" });
+      var bottom = el("div", { class: "cols" }, [
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Chapitres les plus proches" }), el("span", { text: "cosinus" })]), nbList]),
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Les " + d.map.length + " chapitres, projetés en 2D (ACP)" })]), map, el("div", { class: "src-note", style: "padding:8px 12px", text: "Orange : chapitre " + d.chapter + ". Bleu : ses 6 plus proches voisins. Gris : les autres chapitres." })])]);
+      slot.appendChild(bottom);
+
+      var FINAL = ["weights = np.array(", "pooled = weights @ vectors", "norm = np.linalg.norm(pooled)", "return (pooled / norm)"];
+      function showFinal() {
+        drawStrip(finalCv, d.embedding, Math.max.apply(null, d.embedding.map(Math.abs)) * 0.6);
+        first.textContent = "[" + d.embedding.slice(0, 8).map(function (v) { return v.toFixed(3); }).join(", ") + ", … ]  ·  " + d.dim + " valeurs, norme 1";
+        finalBox.style.opacity = 1; bottom.style.opacity = 1;
+        drawMap(map, d);
+        code.show("vec", FINAL, "Moyenne des vecteurs pondérée par leur nombre de tokens, puis division par la norme : le vecteur du chapitre a une longueur de 1.");
+      }
+      if (!animate) { rows.forEach(function (x) { drawStrip(x.cv, x.c.vector, max); }); showFinal(); return; }
+      finalBox.style.opacity = .35; bottom.style.opacity = .35;
+      rows.forEach(function (x) { x.cv.getContext("2d").clearRect(0, 0, x.cv.width, x.cv.height); });
+      code.show("vec", ["PARAGRAPH_BREAK_RE.split(long_summary)"], "Le Long Summary est découpé en " + d.scenes.length + " scènes, une par paragraphe.");
+      var pr = wait(1400, tok);
+      rows.forEach(function (x) {
+        var label = "Scène " + (x.c.scene + 1);
+        pr = pr.then(function () {
+          x.row.classList.add("active"); x.row.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+          if (x.split) code.show("vec", ["chunks.append("], label + " : trop longue pour la fenêtre, découpée en fenêtres qui se chevauchent.");
+          else code.show("vec", ["if encoder.count_tokens(scene) <= encoder.max_tokens", "return [scene]"], label + " : " + x.c.tokens + " tokens, ≤ " + d.max_tokens + ". Elle tient dans la fenêtre, un seul chunk.");
+          return wait(1100, tok);
+        }).then(function () {
+          drawStrip(x.cv, x.c.vector, max);
+          code.show("vec", ["vectors = np.asarray(encoder.encode(texts)"], label + " : l'encodeur rend 384 nombres. Poids dans la moyenne : " + (100 * x.c.weight).toFixed(1) + " %.");
+          return wait(900, tok);
+        }).then(function () { x.row.classList.remove("active"); });
+      });
+      pr.then(function () { return wait(300, tok); }).then(function () { showFinal(); finalBox.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" }); }).catch(function () {});
+    }, fail(slot, "vec_1.json"));
+  };
+
+  // 2 · Entités
+  DEMOS.ent = function (body, animate) {
+    var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:16px" }));
+    Promise.all([load("data/ent_1.json"), load("data/code.json")]).then(function (r) {
+      var d = r[0], tok = runToken;
+      slot.innerHTML = "";
+      var code = codePanel(r[1]);
+      var known = {}; d.registry.forEach(function (x) { known[x.name] = x; });
+      var surfaces = {}; d.alias_matches.forEach(function (m) { surfaces[m.surface] = m.entity; });
+      var forms = Object.keys(surfaces).sort(function (a, b) { return b.length - a.length; });
+      var re = forms.length ? new RegExp("(^|[^\\w])(" + forms.map(function (f) { return f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }).join("|") + ")(?![\\w])", "g") : null;
+      var counts = [];
+      var paras = d.scenes.map(function (segs) {
+        var p = el("p"), nLink = 0, nAlias = 0, names = {};
+        segs.forEach(function (g) {
+          if (g.e) {
+            var inReg = !!known[g.e];
+            p.appendChild(el("mark", { class: inReg ? "link" : "out", title: inReg ? g.e + " · " + known[g.e].type + " (lien du wiki)" : g.e + " · exclu (concept ou titre)", text: g.t }));
+            if (inReg) { nLink++; names[g.e] = 1; }
+            return;
+          }
+          var t = g.t.replace(/'''?/g, "").replace(/<ref[\s\S]*?<\/ref>|<[^>]+>|\{\{[^}]*\}\}/g, ""), last = 0, m;
+          if (re) { re.lastIndex = 0; while ((m = re.exec(t))) {
+            var start = m.index + m[1].length;
+            p.appendChild(document.createTextNode(t.slice(last, start)));
+            var ent = surfaces[m[2]];
+            p.appendChild(el("mark", { class: "alias", title: ent + " · nom déjà connu (Alias match)", text: m[2] }));
+            nAlias++; names[ent] = 1; last = start + m[2].length;
+          } }
+          p.appendChild(document.createTextNode(t.slice(last)));
+        });
+        counts.push({ link: nLink, alias: nAlias, names: names });
+        return p;
+      });
+      var text = el("div", { class: "ent-text" }, paras);
+      var cL = el("b", { text: "0" }), cA = el("b", { text: "0" }), cE = el("b", { text: "0" });
+      slot.appendChild(el("div", { class: "counters" }, [
+        el("div", { class: "counter" }, [cL, el("span", { text: "Mentions par lien du wiki" })]),
+        el("div", { class: "counter" }, [cA, el("span", { text: "Mentions par nom déjà connu" })]),
+        el("div", { class: "counter" }, [cE, el("span", { text: "Entités dans Registry(" + d.chapter + ")" })])]));
+      slot.appendChild(el("div", { class: "trace" }, [
+        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Long Summary · chapitre " + d.chapter }), el("span", { text: "bleu : lien · jaune : nom connu" })]), text]),
+        code.el]));
+      var groups = {}; d.registry.forEach(function (x) { (groups[x.type] = groups[x.type] || []).push(x); });
+      var order = Object.keys(groups).sort(function (a, b) { return groups[b].length - groups[a].length; });
+      var tagEls = {};
+      var reg = el("div", { class: "reg" }, order.map(function (t) {
+        return el("div", { class: "grp" }, [el("h4", { text: t + " · " + groups[t].length }), el("div", { class: "tags" }, groups[t].map(function (x) {
+          var tag = el("span", { class: "tag", title: x.aliases.length ? "Alias : " + x.aliases.join(", ") : "" }, [x.name, x.aliases.length ? el("small", { text: " · " + x.aliases.join(", ") }) : null]);
+          tagEls[x.name] = tag; return tag;
+        }))]);
+      }));
+      slot.appendChild(el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Registry(" + d.chapter + ")" }), el("span", { text: "par type" })]), reg]));
+      slot.appendChild(el("p", { class: "src-note", text: "Registry(" + d.chapter + ") contient aussi les personnages de la liste du chapitre (CharTable), même s'ils ne sont pas cités dans le résumé. Survole un mot surligné pour voir l'entité reconnue." }));
+      function showFinal() { code.show("ent_registry", ["registry=_registry("], "Mentions et liste des personnages sont fusionnées en Registry(" + d.chapter + ") : " + d.registry.length + " entités, avec leur type et leurs alias."); }
+      var totL = 0, totA = 0;
+      if (!animate) {
+        paras.forEach(function (p, i) { p.classList.add("seen"); totL += counts[i].link; totA += counts[i].alias; });
+        cL.textContent = totL; cA.textContent = totA; cE.textContent = d.registry.length; showFinal(); return;
+      }
+      Object.keys(tagEls).forEach(function (k) { tagEls[k].style.opacity = .3; });
+      code.show("ent_mentions", ['re.split(r"\\n\\s*\\n", long_summary)'], "Le Long Summary est découpé en scènes, une par paragraphe.");
+      var pr = wait(1200, tok);
+      paras.forEach(function (para, i) {
+        pr = pr.then(function () {
+          para.classList.add("seen"); para.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
+          totL += counts[i].link; cL.textContent = totL;
+          code.show("ent_mentions", ["for m in LINK_RE.finditer(scene.wikitext)", "if (name := _canonical_name("], "Scène " + (i + 1) + " : " + counts[i].link + " liens du wiki deviennent des Mentions.");
+          return wait(1000, tok);
+        }).then(function () {
+          totA += counts[i].alias; cA.textContent = totA;
+          code.show("ent_alias", ["for m in pattern.finditer(text)", "_Mention(forms[m.group(0)]"], "Scène " + (i + 1) + " : " + counts[i].alias + " noms déjà connus retrouvés sans lien.");
+          Object.keys(counts[i].names).forEach(function (n) { if (tagEls[n] && tagEls[n].style.opacity !== "1") { tagEls[n].style.opacity = 1; tagEls[n].classList.add("new"); } });
+          cE.textContent = Object.keys(tagEls).filter(function (k) { return tagEls[k].style.opacity === "1"; }).length;
+          return wait(900, tok);
+        });
+      });
+      pr.then(function () { Object.keys(tagEls).forEach(function (k) { tagEls[k].style.opacity = 1; tagEls[k].classList.remove("new"); }); cE.textContent = d.registry.length; showFinal(); }).catch(function () {});
+    }, fail(slot, "ent_1.json"));
+  };
+
+  // 3 / 9 · Événements
+  DEMOS.evt = function (body) {
+    var s = BY.EVT;
+    body.appendChild(el("div", { class: "empty" }, [
+      el("h3", { text: "Pas encore de sortie à montrer" }),
+      el("p", { text: "Le contexte du chapitre et le glossaire sont en place. Le backend LLM est en cours de développement : la démonstration sur un chapitre arrivera avec le ticket #120." }),
+      ticketList(s.tickets)]));
+  };
+
+  // Redraw canvases on resize / theme change
+  var rT;
+  function redraw() { clearTimeout(rT); rT = setTimeout(function () { if (current) { var s = BY[current]; var d = s.demo || (s.same && BY[s.same].demo); if (d === "vec") { runToken++; DEMOS.vec(document.getElementById("v-body"), false); } } }, 200); }
+  window.addEventListener("resize", redraw);
+  if (window.matchMedia) matchMedia("(prefers-color-scheme: dark)").addEventListener("change", redraw);
+  new MutationObserver(redraw).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+
+  // Start: hash or Vectorisation
+  function fromHash() { var m = /^#step-(\d+)$/.exec(location.hash); var s = m && STEPS.filter(function (x) { return x.n === +m[1]; })[0]; return s ? s.id : null; }
+  window.addEventListener("hashchange", function () { var id = fromHash(); if (id && id !== current) select(id, false); });
+  select(fromHash() || "VEC", false);
+})();
+</script>
