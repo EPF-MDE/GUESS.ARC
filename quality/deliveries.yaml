@@ -1,0 +1,78 @@
+deliveries:
+- date: 2026-10-23
+  theme: Taxonomy Gold research and POC (week of 19/10, delivery Fri 23/10)
+  thread:
+  - date: 2026-10-23
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Shown to client: the taxonomy (REQ-1); the 2 chapters tagged by the LLM pipeline (REQ-2); the research result: tagging chapter summaries with free LLMs can''t scale to 1193 chapters (REQ-3); the GRU pipeline as an alternative (REQ-4).'
+  - date: 2026-10-23
+    by: client
+    channel: client meeting
+    migrated: true
+    text: 'Client said: satisfied with the work done; validated REQ-1–4, with REQ-2 accepted as partial.'
+  - date: 2026-10-23
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Decision: stop building the Taxonomy Gold with LLMs; move to the GRU pipeline.'
+  - date: 2026-10-23
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Next: GRU presentation and entity dataset for 30/10.'
+- date: 2026-10-30
+  theme: GRU presentation and entity dataset (week of 26/10, delivery Fri 30/10)
+  thread:
+  - date: 2026-10-30
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Committed: a presentation of how the GRU works and the entity dataset. For the events, we only committed to start looking into them. Vectorisation wasn''t part of this delivery.'
+  - date: 2026-10-30
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Shown to client: the presentation of how the GRU works (`GRU.md`, delivered on Teams). The entity dataset wasn''t finished. Events: work started, nothing promised.'
+  - date: 2026-10-30
+    by: client
+    channel: client meeting
+    migrated: true
+    text: 'Client said: satisfied, but disappointed about the entities.'
+  - date: 2026-10-30
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Decision: continue with the GRU pipeline; finish the entities first, then benchmark an API solution with an Anthropic model.'
+  - date: 2026-10-30
+    by: team
+    channel: client meeting
+    migrated: true
+    text: 'Next: finish the entities (REQ-11, REQ-12, REQ-14, REQ-15) for 12/11.'
+- date: 2026-11-12
+  theme: Entities (weeks of 02/11 & 09/11, delivery Thu 12/11)
+  thread:
+  - date: 2026-11-02
+    by: team
+    channel: sprint planning
+    migrated: true
+    text: 'Added: REQ-14, REQ-15. REQ-11 and REQ-12 carried over with measurable thresholds. REQ-16–19 moved to the backlog: they were never committed.'
+  - date: 2026-11-02
+    by: team
+    channel: sprint planning
+    migrated: true
+    text: 'Planned to show: the finished entity dataset (`Registry(t)`) with its recall/precision (REQ-11, REQ-12, REQ-14, REQ-15).'
+  - date: 2026-11-09
+    by: team
+    channel: sprint
+    migrated: true
+    text: 'Checked: nothing yet (all ⏳). Tooling: CI now runs the test suite on every PR and push to `main` (PR #101, 2026-11-09: 32 passed, 2 skipped, the `data/` checks, on all 4 jobs).'
+  - date: 2026-11-09
+    by: team
+    channel: sprint
+    migrated: true
+    text: 'Next: once the entities are done, benchmark an API solution with an Anthropic model for the following sprints. Write the GRU pipeline design document (REQ-9), including the chronological split and fitting on training chapters only (REQ-10), and submit it to Konrad for validation.'
+- date: 2026-11-19
+  theme: Chapter embedding, event extractions, knowledge graph research, QUALITY.md new version
+  thread: []

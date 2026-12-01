@@ -113,3 +113,16 @@ _Avoid_: statut, état
 **Flashback event**:
 Event raconté au chapitre t mais situé dans le passé de l'histoire. Extrait et marqué `flashback: true`, c'est un signal pour l'état de l'histoire, jamais une cible de prédiction ni une vérité terrain. À ne pas confondre avec un Recall, qui est la présence d'un Character.
 _Avoid_: événement passé, backstory
+
+## Qualité
+
+**Requirement**:
+Exigence de qualité convenue avec le client, identifiée par `REQ-<n>` (jamais réutilisé). Vit dans un Thread de `quality/requirements/`.
+_Avoid_: Q1–Q3 (ce sont les critères de la grille d'évaluation)
+
+**Thread**:
+Historique d'une Requirement : liste datée et append-only d'Entries entre l'équipe et le client.
+
+**Entry**:
+Élément daté d'un Thread (`proposed`, `accepted`, `verified`, `signed-off`…), enregistré par l'équipe ou le client.
+_Avoid_: event (réservé aux Events des chapitres)

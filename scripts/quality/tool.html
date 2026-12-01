@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quality ledger</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #1d2330; --muted: #5d6677; --line: #dde1e8;
+    --accent: #2f5fd0; --team: #e8eefc; --client: #fdf1e2; --code: #f0f2f5;
+    --before: #fbe3e3; --after: #def5e3;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14171d; --card: #1d212a; --text: #e6e9ef; --muted: #9aa3b2; --line: #2f3542;
+      --accent: #7fa2ff; --team: #1f2b45; --client: #3a2c1a; --code: #11141a;
+      --before: #4a2426; --after: #1f3d29;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 12px 24px;
+           display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0; }
+  header nav { display: flex; gap: 14px; flex-wrap: wrap; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  nav a.active { font-weight: 600; text-decoration: underline; }
+  main { max-width: 1100px; margin: 0 auto; padding: 20px 16px 60px; }
+  h2 { margin: 8px 0 4px; } h3 { margin: 28px 0 10px; }
+  .muted { color: var(--muted); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 20px; }
+  .errors { border-color: #d33; } .errors li { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  .filters { display: flex; gap: 10px; flex-wrap: wrap; margin: 12px 0; }
+  .filters input, .filters select { font: inherit; padding: 6px 8px; border: 1px solid var(--line);
+                                    border-radius: 6px; background: var(--card); color: var(--text); }
+  .filters input { flex: 1 1 220px; }
+  .table-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; background: var(--card); }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 13px; text-transform: uppercase; letter-spacing: .03em; color: var(--muted); }
+  tbody tr { cursor: pointer; } tbody tr:hover { background: var(--bg); }
+  .nowrap { white-space: nowrap; }
+  dl.spec { display: grid; grid-template-columns: max-content 1fr; gap: 6px 16px; margin: 12px 0 0; }
+  dl.spec dt { color: var(--muted); } dl.spec dd { margin: 0; }
+  .thread { display: flex; flex-direction: column; gap: 14px; }
+  .bubble { max-width: 78%; border-radius: 14px; padding: 10px 14px; border: 1px solid var(--line); }
+  .bubble.team { align-self: flex-start; background: var(--team); border-bottom-left-radius: 4px; }
+  .bubble.client { align-self: flex-end; background: var(--client); border-bottom-right-radius: 4px; }
+  .bubble .meta { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 99px;
+           background: var(--card); border: 1px solid var(--line); color: var(--text); }
+  .bubble p { margin: 6px 0; }
+  code { font-family: ui-monospace, Consolas, monospace; font-size: .9em; background: var(--code);
+         padding: 1px 4px; border-radius: 4px; }
+  pre { background: var(--code); padding: 10px; border-radius: 8px; overflow-x: auto; font-size: 13px; margin: 8px 0; }
+  pre code { background: none; padding: 0; }
+  table.changes { margin: 8px 0; font-size: 14px; }
+  table.changes td { border: 1px solid var(--line); }
+  td.before { background: var(--before); } td.after { background: var(--after); }
+  .legend { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+  form.record { margin-top: 28px; }
+  form.record h3 { margin-top: 0; }
+  .form-grid { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; align-items: start; }
+  .form-grid label { color: var(--muted); padding-top: 6px; }
+  .form-grid input, .form-grid select, .form-grid textarea {
+    font: inherit; width: 100%; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px;
+    background: var(--bg); color: var(--text); }
+  .form-grid textarea { min-height: 3.2em; resize: vertical; }
+  .form-grid textarea.output { font-family: ui-monospace, Consolas, monospace; font-size: 13px; min-height: 6em; }
+  .form-grid .hint { grid-column: 2; margin-top: -6px; font-size: 13px; color: var(--muted); }
+  .form-grid .changed { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent);
+                        background: var(--after); }
+  .form-grid label.changed { color: var(--accent); font-weight: 600; background: none; box-shadow: none; }
+  .form-grid label.changed::after { content: " · changed"; }
+  .actions { margin-top: 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  button { font: inherit; font-weight: 600; padding: 7px 16px; border-radius: 6px; border: 0;
+           background: var(--accent); color: #fff; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .form-errors { color: #d33; } .form-errors li { font-family: ui-monospace, Consolas, monospace; font-size: 14px; }
+  .notice { border-color: var(--accent); margin-bottom: 14px; }
+  @media (max-width: 640px) { .bubble { max-width: 94%; } dl.spec { grid-template-columns: 1fr; }
+    .form-grid { grid-template-columns: 1fr; } .form-grid .hint { grid-column: 1; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Quality ledger</h1>
+  <nav id="nav"></nav>
+</header>
+<main id="main"><p class="muted">Loading…</p></main>
+<script>
+"use strict";
+const FIELDS = ["title", "statement", "characteristic", "metric", "why", "verification",
+                "when", "owner", "delivery", "recurring"];
+const LABELS = { title: "Title", statement: "Statement", characteristic: "Characteristic",
+  metric: "Metric & threshold", why: "Why (client need)", verification: "Verification",
+  when: "When", owner: "Owner", delivery: "Delivery", recurring: "Recurring" };
+const main = document.getElementById("main");
+const filters = { q: "", scope: "", status: "", result: "", delivery: "", recurring: "" };
+// Scope filter: "current" is exactly what CURRENT.md lists.
+const SCOPES = { "Current (as in CURRENT.md)": r => r.current, "Open": r => r.open,
+                 "Closed": r => !r.open };
+let meetingsCache = null;
+
+function esc(value) {
+  return String(value).replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+}
+
+// Just enough Markdown for the threads: paragraphs, "- " lists, `code`, **bold**, [links](url).
+function inline(text) {
+  return esc(text)
+    .replace(/`([^`]+)`/g, "<code>$1</code>")
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (m, label, url) =>
+      /^(https?:|#|[\w./-]+$)/.test(url) ? `<a href="${url}">${label}</a>` : m);
+}
+function md(text) {
+  return String(text).trim().split(/\n\s*\n/).map(block => {
+    const lines = block.split("\n");
+    if (lines.every(l => /^\s*[-*] /.test(l)))
+      return "<ul>" + lines.map(l => `<li>${inline(l.replace(/^\s*[-*] /, ""))}</li>`).join("") + "</ul>";
+    return `<p>${lines.map(inline).join("<br>")}</p>`;
+  }).join("");
+}
+function value(field, v) {
+  if (v === null || v === undefined) return '<span class="muted">(unset)</span>';
+  if (field === "recurring") return v ? "yes" : "no";
+  return md(v);
+}
+
+async function api(path) {
+  const response = await fetch(path);
+  const payload = await response.json();
+  if (!response.ok) throw payload.errors || [response.statusText];
+  return payload;
+}
+async function getMeetings() {
+  meetingsCache = await api("/api/meetings");
+  return meetingsCache;
+}
+let vocab = null;
+async function getVocabulary() {
+  vocab = vocab || await api("/api/vocabulary");
+  return vocab;
+}
+// Every write is an append (POST); the ledger module validates it and regenerates the views.
+async function post(path, body) {
+  const response = await fetch(path, { method: "POST", body: JSON.stringify(body),
+    headers: { "Content-Type": "application/json" } });
+  const payload = await response.json();
+  if (!response.ok) throw payload.errors || [response.statusText];
+  return payload;
+}
+
+function renderNav(active) {
+  const links = [["#/", "Requirements"], ["#/current", "Current"], ...(meetingsCache || []).map(m =>
+    [`#/meeting/${m.date}`, `Meeting ${m.date}`]),
+    ["#/new", "+ Requirement"], ["#/new-meeting", "+ Meeting"]];
+  document.getElementById("nav").innerHTML = links.map(([href, label]) =>
+    `<a href="${href}" class="${href === active ? "active" : ""}">${esc(label)}</a>`).join("");
+}
+
+// --- Requirements table -------------------------------------------------------
+
+function options(name, values, all) {
+  return `<select data-filter="${name}"><option value="">${esc(all)}</option>` +
+    values.map(v => `<option${filters[name] === v ? " selected" : ""}>${esc(v)}</option>`).join("") +
+    "</select>";
+}
+function deliveryOf(r) { return r.spec.delivery || "backlog"; }
+
+async function showTable() {
+  const reqs = await api("/api/requirements");
+  const uniq = f => [...new Set(reqs.map(f))].sort();
+  main.innerHTML = `
+    <h2>Requirements</h2>
+    <p class="muted">${reqs.length} requirements. Click a row to read its thread.</p>
+    <div class="filters">
+      <input type="search" data-filter="q" placeholder="Search ID, title, statement…" value="${esc(filters.q)}">
+      ${options("scope", Object.keys(SCOPES), "All requirements")}
+      ${options("status", uniq(r => r.client_status), "Any client status")}
+      ${options("result", uniq(r => r.latest_result), "Any latest result")}
+      ${options("delivery", uniq(deliveryOf), "Any delivery")}
+      ${options("recurring", ["yes", "no"], "Recurring or not")}
+    </div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>ID</th><th>Title</th><th>Client status</th><th>Latest result</th>
+        <th>Delivery</th><th>Recurring</th><th>Current</th></tr></thead>
+      <tbody id="rows"></tbody>
+    </table></div>`;
+  const fill = () => {
+    const q = filters.q.toLowerCase();
+    const shown = reqs.filter(r =>
+      (!q || [r.id, r.spec.title, r.spec.statement].join(" ").toLowerCase().includes(q)) &&
+      (!filters.scope || SCOPES[filters.scope](r)) &&
+      (!filters.status || r.client_status === filters.status) &&
+      (!filters.result || r.latest_result === filters.result) &&
+      (!filters.delivery || deliveryOf(r) === filters.delivery) &&
+      (!filters.recurring || (r.spec.recurring ? "yes" : "no") === filters.recurring));
+    document.getElementById("rows").innerHTML = shown.map(r => `
+      <tr data-id="${esc(r.id)}">
+        <td class="nowrap"><a href="#/req/${esc(r.id)}">${esc(r.id)}</a></td>
+        <td>${esc(r.spec.title)}</td>
+        <td class="nowrap">${esc(r.client_status)}</td>
+        <td>${esc(r.latest_result)}</td>
+        <td class="nowrap">${esc(deliveryOf(r))}</td>
+        <td>${r.spec.recurring ? "yes" : "no"}</td>
+        <td>${r.current ? "✓" : ""}</td>
+      </tr>`).join("") || `<tr><td colspan="7" class="muted">No requirement matches.</td></tr>`;
+  };
+  main.querySelectorAll("[data-filter]").forEach(el =>
+    el.addEventListener("input", () => { filters[el.dataset.filter] = el.value; fill(); }));
+  document.getElementById("rows").addEventListener("click", e => {
+    const row = e.target.closest("tr[data-id]");
+    if (row) location.hash = `#/req/${row.dataset.id}`;
+  });
+  fill();
+}
+
+// --- Thread bubbles -----------------------------------------------------------
+
+function bubble(entry, changes, reqId) {
+  const parts = [];
+  if (changes && changes.length) {
+    parts.push(`<table class="changes"><tr><th>Field</th><th>Before</th><th>After</th></tr>` +
+      changes.map(c => `<tr><td>${esc(LABELS[c.field] || c.field)}</td>
+        <td class="before">${value(c.field, c.before)}</td>
+        <td class="after">${value(c.field, c.after)}</td></tr>`).join("") + "</table>");
+  } else if (entry.type === "proposed") {
+    parts.push('<dl class="spec">' + FIELDS.filter(f => f in entry).map(f =>
+      `<dt>${LABELS[f]}</dt><dd>${value(f, entry[f])}</dd>`).join("") + "</dl>");
+  }
+  if (entry.result) parts.push(`<p><strong>Result: ${esc(entry.result)}</strong></p>`);
+  if (entry.evidence) parts.push(`<div><strong>Evidence:</strong> ${md(entry.evidence)}</div>`);
+  if (entry.output) parts.push(`<pre><code>${esc(entry.output.replace(/\n$/, ""))}</code></pre>`);
+  if (entry.text) parts.push(md(entry.text));
+  const head = [
+    reqId ? `<a href="#/req/${esc(reqId)}">${esc(reqId)}</a>` : "",
+    entry.type ? `<span class="badge">${esc(entry.type)}</span>` : "",
+    esc(entry.date), esc(entry.by), entry.channel ? esc(entry.channel) : "",
+    entry.migrated ? "migrated" : "",
+  ].filter(Boolean).join(" · ");
+  return `<div class="bubble ${entry.by === "client" ? "client" : "team"}">
+    <div class="meta">${head}</div>${parts.join("")}</div>`;
+}
+const LEGEND = '<div class="legend"><span>◀ Team</span><span>Client ▶</span></div>';
+
+async function showRequirement(id) {
+  const { requirement: r, entries } = await api(`/api/requirements/${encodeURIComponent(id)}`);
+  const spec = r.spec;
+  main.innerHTML = `
+    <p><a href="#/">← All requirements</a></p>
+    <div class="card">
+      <h2>${esc(r.id)} · ${esc(spec.title)}</h2>
+      <p class="muted">Client status: <strong>${esc(r.client_status)}</strong> ·
+        Latest result: <strong>${esc(r.latest_result)}</strong> ·
+        ${r.open ? "open" : "closed"}${r.current ? " · current" : ""}</p>
+      <dl class="spec">${FIELDS.filter(f => f !== "title").map(f =>
+        `<dt>${LABELS[f]}</dt><dd>${f in spec ? value(f, spec[f]) :
+          (f === "delivery" ? "backlog" : '<span class="muted">(not set yet)</span>')}</dd>`).join("")}
+      </dl>
+    </div>
+    <h3>Thread (${entries.length} entries)</h3>
+    ${LEGEND}
+    <div class="thread">${entries.map(e => bubble(e.entry, e.changes)).join("")}</div>
+    ${entryForm(r)}`;
+  setUpEntryForm(document.getElementById("record"), r);
+}
+
+// --- Meetings -------------------------------------------------------------------
+
+async function showMeeting(date) {
+  const meeting = meetingsCache.find(m => m.date === date);
+  if (!meeting) throw [`no meeting on ${date}`];
+  main.innerHTML = `
+    <h2>Meeting ${esc(meeting.date)}</h2>
+    <p class="muted">${esc(meeting.theme)}</p>
+    <h3>Requirement entries dated ${esc(meeting.date)} (${meeting.entries.length})</h3>
+    ${meeting.entries.length ? LEGEND + `<div class="thread">${meeting.entries.map(e =>
+      bubble(e.entry, e.changes, e.req_id)).join("")}</div>` : '<p class="muted">None.</p>'}
+    <h3>Meeting thread (${meeting.notes.length})</h3>
+    ${meeting.notes.length ? LEGEND + `<div class="thread">${meeting.notes.map(n =>
+      bubble(n)).join("")}</div>` : '<p class="muted">Empty.</p>'}
+    ${noteForm(meeting)}`;
+  const form = document.getElementById("note");
+  onSubmit(form, async () => {
+    await post(`/api/meetings/${encodeURIComponent(meeting.date)}/notes`, readForm(form));
+    done("Note added.", `#/meeting/${meeting.date}`);
+  });
+}
+
+// --- Recording (append-only) -------------------------------------------------------
+
+const CHANNELS = ["client meeting", "sprint planning", "sprint", "Teams", "mail"];
+const CHANNEL_LIST = `<datalist id="channels">${CHANNELS.map(c =>
+  `<option value="${esc(c)}">`).join("")}</datalist>`;
+let notice = "";  // shown once, on the page reached after a successful write
+
+function today() {
+  const d = new Date(), pad = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+function select(name, values, selected, attrs = "") {
+  return `<select name="${name}" ${attrs}>` + values.map(v =>
+    `<option${v === selected ? " selected" : ""}>${esc(v)}</option>`).join("") + "</select>";
+}
+function row(label, input, hint) {
+  return `<label>${esc(label)}</label><div>${input}</div>` +
+    (hint ? `<div class="hint">${hint}</div>` : "");
+}
+// The input of one requirement field, holding `v` (its current value, if any).
+function fieldInput(field, v, attrs = "") {
+  const name = `name="${field}" data-field="${field}" ${attrs}`;
+  if (field === "characteristic")
+    return select(field, ["", ...vocab.characteristics], v || "", `data-field="${field}" ${attrs}`);
+  if (field === "delivery") return `<input type="date" ${name} value="${esc(v || "")}">`;
+  if (field === "recurring")  // three states: a backlog item may not have it yet
+    return select(field, ["", "no", "yes"], v === undefined || v === null ? "" : v ? "yes" : "no",
+                  `data-field="${field}" ${attrs}`);
+  if (field === "title" || field === "owner" || field === "when")
+    return `<input type="text" ${name} value="${esc(v || "")}">`;
+  return `<textarea ${name}>${esc(v || "")}</textarea>`;
+}
+function readInput(el) {
+  if (el.name === "recurring") return el.value === "" ? "" : el.value === "yes";
+  return el.value;
+}
+// Whether input `el` still holds the requirement's current value of its field.
+// Highlight a changed input and its label, so the change shows on a shared screen.
+function markChanged(el, changed) {
+  el.classList.toggle("changed", changed);
+  el.parentElement.previousElementSibling.classList.toggle("changed", changed);
+}
+function unchanged(el, spec) {
+  const v = readInput(el), current = spec[el.name];
+  if (el.name === "recurring") return v === (current === undefined ? "" : current);
+  return String(v).trimEnd() === String(current ?? "").trimEnd();
+}
+// The form's inputs as a record, without the ones left empty (validation reports
+// what is missing). `keep` lists fields sent even when empty.
+function readForm(form, keep = []) {
+  const record = {};
+  form.querySelectorAll("[name]").forEach(el => {
+    const v = readInput(el);
+    if (v !== "" || keep.includes(el.name)) record[el.name] = v;
+  });
+  return record;
+}
+function formShell(id, title, intro, grid, button) {
+  return `<form class="card record" id="${id}" autocomplete="off">
+    <h3>${esc(title)}</h3><p class="muted">${intro}</p>
+    <div class="form-grid">${grid}</div>
+    <div class="actions"><button type="submit">${esc(button)}</button></div>
+    <ul class="form-errors"></ul></form>${CHANNEL_LIST}`;
+}
+// Submit `form` through `send(form)`; on refusal, list the ledger's errors in the form.
+function onSubmit(form, send) {
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    const button = form.querySelector("button"), errors = form.querySelector(".form-errors");
+    button.disabled = true;
+    errors.innerHTML = "";
+    try {
+      await send(form);
+    } catch (refused) {
+      const list = Array.isArray(refused) ? refused : [String(refused)];
+      errors.innerHTML = "<li>Refused, nothing was written:</li>" +
+        list.map(x => `<li>${esc(x)}</li>`).join("");
+    } finally {
+      button.disabled = false;
+    }
+  });
+}
+function done(message, hash) {
+  notice = `${message} CURRENT.md and OVERVIEW.md are regenerated; commit them with the threads.`;
+  if (location.hash === hash) route(); else location.hash = hash;
+}
+
+// A new entry on a requirement: the fields depend on its type.
+function entryForm(r) {
+  const types = Object.keys(vocab.entry_types).filter(t => t !== "proposed");
+  return formShell("record", "Record an entry",
+    "Appended at the end of this thread. Past entries can't be changed here: fix a genuine " +
+    "typo by hand in the YAML file, git keeps the trace.",
+    row("Type", select("type", types, "accepted")) +
+    row("Date", `<input type="date" name="date" value="${today()}" required>`) +
+    `<div id="by-slot" style="display: contents"></div>` +
+    row("Channel", `<input type="text" name="channel" list="channels">`) +
+    `<div id="type-slot" style="display: contents"></div>` +
+    row("Text", '<textarea name="text"></textarea>',
+        "Client entries: what Konrad said, quoted or faithfully paraphrased."),
+    "Record");
+}
+function typeFields(type, spec) {
+  if (vocab.spec_changes.includes(type))
+    return vocab.fields.map(f => row(LABELS[f], fieldInput(f, spec[f]))).join("") +
+      `<div class="hint">Change only what moves: unchanged fields are not recorded, the ` +
+      `changed ones show as before → after.</div>`;
+  // No result preselected: a verdict is always chosen, never recorded by default.
+  const result = row("Result", select("result", ["", ...vocab.results], ""));
+  if (type === "verified")
+    return result +
+      row("Evidence", '<textarea name="evidence"></textarea>', "Links to commits, PRs, files.") +
+      row("Output", '<textarea name="output" class="output"></textarea>',
+          "Optional: a command's raw output, kept verbatim.");
+  if (type === "signed-off")
+    return result.replace("<label>Result", "<label>Client's verdict");
+  if (type === "carried-over")
+    return row("New delivery", fieldInput("delivery", ""),
+               `Currently ${esc(spec.delivery || "backlog")}: the date of the targeted client meeting.`);
+  return "";
+}
+function setUpEntryForm(form, r) {
+  const typeSelect = form.querySelector("[name=type]"), channel = form.querySelector("[name=channel]");
+  let channelTyped = false;  // a channel typed by hand is never overwritten by a default
+  channel.addEventListener("input", () => { channelTyped = true; });
+  const update = () => {
+    const type = typeSelect.value, author = vocab.entry_types[type];
+    form.querySelector("#by-slot").innerHTML = row("By", author
+      ? `<input type="text" name="by" value="${author}" readonly>`
+      : select("by", vocab.authors, "team"));
+    if (!channelTyped) channel.value = type === "verified" ? "sprint" : "client meeting";
+    form.querySelector("#type-slot").innerHTML = typeFields(type, r.spec);
+    if (vocab.spec_changes.includes(type))
+      form.querySelectorAll("[data-field]").forEach(el => el.addEventListener("input", () =>
+        markChanged(el, !unchanged(el, r.spec))));
+  };
+  typeSelect.addEventListener("change", update);
+  update();
+  onSubmit(form, async () => {
+    const type = typeSelect.value;
+    const entry = readForm(form);
+    if (vocab.spec_changes.includes(type)) {
+      // Only the fields that change; an emptied field is sent so that validation refuses it.
+      form.querySelectorAll("[data-field]").forEach(el => {
+        if (unchanged(el, r.spec)) delete entry[el.name]; else entry[el.name] = readInput(el);
+      });
+    }
+    await post(`/api/requirements/${encodeURIComponent(r.id)}/entries`, entry);
+    done(`${type} recorded on ${r.id}.`, `#/req/${r.id}`);
+  });
+}
+
+async function showNewRequirement() {
+  main.innerHTML = `<p><a href="#/">← All requirements</a></p>` + formShell("create",
+    "New requirement",
+    "Recorded as a <code>proposed</code> entry by the team; it gets the next free ID " +
+    "(IDs are never reused) and stays <em>awaiting client</em> until the client meeting.",
+    row("Date", `<input type="date" name="date" value="${today()}" required>`) +
+    row("Channel", `<input type="text" name="channel" list="channels" value="sprint planning">`) +
+    vocab.fields.map(f => row(LABELS[f], fieldInput(f, f === "owner" ? "Team" : ""),
+      f === "delivery" ? "Leave empty for a backlog item: then only the title and the " +
+        "statement are needed." : f === "metric" ? "What is measured, and the threshold." : ""))
+      .join("") +
+    row("Text", '<textarea name="text"></textarea>', "Why the team proposes it."),
+    "Create");
+  const form = document.getElementById("create");
+  onSubmit(form, async () => {
+    const proposal = { ...readForm(form), by: "team", type: "proposed" };
+    const { id } = await post("/api/requirements", proposal);
+    done(`${id} created.`, `#/req/${id}`);
+  });
+}
+
+async function showNewMeeting() {
+  main.innerHTML = formShell("meeting", "New client meeting",
+    "Appended to <code>deliveries.yaml</code> with an empty thread; it must come after the " +
+    "last meeting.",
+    row("Date", `<input type="date" name="date" value="${today()}" required>`) +
+    row("Theme", '<textarea name="theme"></textarea>',
+        "Sprint theme: what the team committed to show."),
+    "Add meeting");
+  const form = document.getElementById("meeting");
+  onSubmit(form, async () => {
+    const meeting = readForm(form);
+    await post("/api/meetings", meeting);
+    done(`Meeting ${meeting.date} added.`, `#/meeting/${meeting.date}`);
+  });
+}
+
+function noteForm(meeting) {
+  return formShell("note", "Add a note to this meeting's thread",
+    "Decisions, the client's overall feedback, next steps: anything not tied to one requirement.",
+    row("Date", `<input type="date" name="date" value="${esc(meeting.date)}" required>`) +
+    row("By", select("by", vocab.authors, "team")) +
+    row("Channel", `<input type="text" name="channel" list="channels" value="client meeting">`) +
+    row("Text", '<textarea name="text"></textarea>'),
+    "Add note");
+}
+
+// --- Routing ---------------------------------------------------------------------
+
+async function route() {
+  const hash = location.hash || "#/";
+  try {
+    await Promise.all([getMeetings(), getVocabulary()]);
+    let m;
+    if ((m = hash.match(/^#\/req\/(REQ-\d+)$/))) await showRequirement(m[1]);
+    else if ((m = hash.match(/^#\/meeting\/([\d-]+)$/))) await showMeeting(m[1]);
+    else if (hash === "#/current") { filters.scope = "Current (as in CURRENT.md)"; await showTable(); }
+    else if (hash === "#/new") await showNewRequirement();
+    else if (hash === "#/new-meeting") await showNewMeeting();
+    else { if (hash === "#/" || hash === "") filters.scope = ""; await showTable(); }
+    if (notice) main.insertAdjacentHTML("afterbegin", `<div class="card notice">${esc(notice)}</div>`);
+    notice = "";
+    renderNav(hash.startsWith("#/req/") ? "#/" : hash);
+  } catch (errors) {
+    meetingsCache = null;
+    const list = Array.isArray(errors) ? errors : [String(errors)];
+    main.innerHTML = `<div class="card errors"><h2>Cannot show this page</h2>
+      <p>Fix the files below (or run <code>python scripts/quality/regenerate.py</code>), then reload.</p>
+      <ul>${list.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>`;
+  }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", route);
+route();
+</script>
+</body>
+</html>
