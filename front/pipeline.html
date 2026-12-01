@@ -325,7 +325,7 @@ flowchart TD
   var LOCAL = "C:/Users/tangu/OneDrive/Documents/EPF/5A/GUESS.ARC/";
   function vsc(branch, path) { return "https://vscode.dev/github/EPF-MDE/GUESS.ARC/blob/" + branch + "/" + path; }
   // Branche locale au moment de la publication : seuls ses fichiers existent sur le disque.
-  var HERE = { "main": 1, "exctraction/entities": 1 };
+  var HERE = { "main": 1 };
   function vscLocal(branch, path, line) { return "vscode://file/" + (HERE[branch] ? LOCAL + path + (line ? ":" + line : "") : LOCAL.replace(/\/$/, "")); }
   var vsBtn = null;
   function issue(n) { return REPO + "/issues/" + n; }
@@ -339,7 +339,7 @@ flowchart TD
       file: ["dataset/vectorisation", "src/guess_arc/vectorisation/pipeline.py"], cmd: "python -m guess_arc.vectorisation", demo: "vec" },
     { id: "ENT", n: 2, name: "Extraction des entités", status: "done", inp: "Bronze et données de référence", out: "Registry(t) : entités connues du lecteur au chapitre t, avec leurs noms et types",
       desc: "Repère les personnages, groupes et lieux cités dans le chapitre (liens du wiki, puis noms déjà connus), et construit Registry(t), ce que le lecteur connaît au chapitre t.",
-      file: ["exctraction/entities", "src/guess_arc/entities/extraction.py"], cmd: "python -m guess_arc.entities", demo: "ent",
+      file: ["extraction/entities", "src/guess_arc/entities/extraction.py"], cmd: "python -m guess_arc.entities", demo: "ent",
       tickets: [[137, "ouvert", "Liens des notes de bas de page comptés comme Mentions"], [136, "ouvert", "Remplir reference/disguises.csv avec les Disguises confirmés"]] },
     { id: "EVT", n: 3, name: "Extraction des événements", status: "wip", inp: "Résumés de la silver et Registry(t)", out: "Événements de chaque chapitre : type et participants (via LLM)",
       desc: "Un LLM lit le résumé du chapitre et liste ses événements (combat, révélation, recrutement…) avec leurs participants, pris dans Registry(t).",
@@ -730,7 +730,7 @@ flowchart TD
         pr = pr.then(function () {
           para.classList.add("seen"); para.scrollIntoView({ block: "nearest", behavior: reduce ? "auto" : "smooth" });
           totL += counts[i].link; cL.textContent = totL;
-          code.show("ent_mentions", ["for m in LINK_RE.finditer(scene.wikitext)", "if (name := _canonical_name("], "Scène " + (i + 1) + " : " + counts[i].link + " liens du wiki deviennent des Mentions.");
+          code.show("ent_mentions", ["for m in LINK_RE.finditer(scene.wikitext)", "if (target := resolve(m.group(1))) is not None"], "Scène " + (i + 1) + " : " + counts[i].link + " liens du wiki deviennent des Mentions.");
           return wait(1000, tok);
         }).then(function () {
           totA += counts[i].alias; cA.textContent = totA;

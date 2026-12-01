@@ -22,9 +22,9 @@ SNIPPETS = {
     "ing_parse": ("main", "src/guess_arc/ingestion/parser.py", "def parse_chapter(", None),
     "ing_silver": ("main", "src/guess_arc/ingestion/silver.py", "def write_markdown(", None),
     "vec": ("dataset/vectorisation", "src/guess_arc/vectorisation/pipeline.py", "def scenes(", "return (pooled / norm)"),
-    "ent_mentions": ("exctraction/entities", "src/guess_arc/entities/extraction.py", "def _scenes(", "if (name := _canonical_name(", 1),
-    "ent_alias": ("exctraction/entities", "src/guess_arc/entities/extraction.py", "def _alias_matches(", "return matches"),
-    "ent_registry": ("exctraction/entities", "src/guess_arc/entities/extraction.py", "for d in reference.disguises:  # les Disguises", "scenes_per_chapter="),
+    "ent_mentions": ("extraction/entities", "src/guess_arc/entities/extraction.py", "def _scenes(", "if (target := resolve(m.group(1))) is not None", 1),
+    "ent_alias": ("extraction/entities", "src/guess_arc/entities/extraction.py", "def _alias_matches(", "return matches"),
+    "ent_registry": ("extraction/entities", "src/guess_arc/entities/extraction.py", "for d in reference.disguises:  # les Disguises", "scenes_per_chapter="),
 }
 
 

@@ -22,7 +22,7 @@ Depuis la racine du repo, avec le bronze en local (`data/bronze/chapters.jsonl`)
 | Script | Produit | Branche à utiliser |
 |---|---|---|
 | `python scripts/front/code_snippets.py` | `data/code.json` | n'importe laquelle (lit le code des autres branches par `git show`) |
-| `python scripts/front/ent_trace.py --chapter 1` | `data/ent_1.json` | `exctraction/entities` (il faut aussi `data/gold/registry.jsonl`) |
+| `python scripts/front/ent_trace.py --chapter 1` | `data/ent_1.json` | `extraction/entities` tant qu'elle n'est pas mergée (lance le vrai `extract_entities` sur tout le corpus) |
 | `python scripts/front/vec_trace.py --chapter 1` | `data/vec_1.json` | `dataset/vectorisation` tant qu'elle n'est pas mergée (environ 15 min sur CPU) |
 
 Lancés sur une branche qui n'a pas le bon code, les scripts s'arrêtent avec un message qui dit laquelle utiliser.
