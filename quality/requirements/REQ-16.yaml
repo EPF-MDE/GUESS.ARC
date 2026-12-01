@@ -8,3 +8,35 @@ entries:
   title: One Chapter Embedding per chapter
   statement: Each chapter gets exactly one Chapter Embedding, built from its Long Summary only.
   text: 'Reconstructed from QUALITY.md: moved to the backlog in the weeks of 02/11 & 09/11 (§3 Log: "they were never committed"). Kept so the ID stays reserved; it comes back into a delivery when a sprint commits to it. QUALITY.md only gave this statement.'
+- date: 2026-11-16
+  by: team
+  type: revised
+  channel: sprint planning
+  statement: Each complete chapter with a Long Summary has exactly one Chapter embedding, and the others are listed with their reason.
+  characteristic: Functional suitability
+  metric: 'Over the silver corpus: the set of chapters with a Chapter embedding = the set of `complete: true` chapters whose Long Summary has at least one Scene; every other silver chapter is in `skipped_chapters` with a reason (`complete: false`, `Long Summary vide`); 0 duplicates, 0 NaN, every norm = 1 (± 1e-5).'
+  why: The GRU reads one vector per chapter, in order; a missing or extra vector shifts the story, and an unexplained gap can't be handled when the GRU input is built.
+  verification: 'Tests in `tests/test_vectorisation.py`: `VectorisationTest.test_one_unit_chapter_embedding_of_dimension_d_per_complete_chapter`, `test_skipped_chapters_are_stored_with_their_reason_and_have_no_chapter_embedding`, `test_chapter_sequence_has_no_unexplained_gap`. On the real corpus (local only, `data/` is not in CI): `RealSilverTest.test_one_finite_chapter_embedding_per_complete_silver_chapter` and `test_real_dataset_if_generated`, which compute the expected chapters with the ingestion''s silver reader, not with vectorisation code.'
+  when: Automatic (test suite) + before delivery
+  owner: Team
+  delivery: 2026-11-19
+  recurring: true
+  text: 'Out of the backlog, committed for the delivery of 2026-11-19 (PR #115, Chapter embeddings in `data/gold/vector/`, ADR 0003, `docs/vectorisation.md`). The statement now covers the skipped chapters, listed with their reason.'
+- date: 2026-11-17
+  by: team
+  type: verified
+  channel: sprint
+  result: ✅
+  evidence: 'PR #115, commit `3040305`. `pytest`: 202 passed, 0 skipped (local tests included). Real dataset `data/gold/vector/embeddings_quality.json`, `created_at` 2026-11-17T14:35:51Z.'
+  text: 1196 silver chapters, 1196 Chapter embeddings (1–1196), 0 skipped, 0 NaN, norms in [0.99999997, 1.00000003]. In CI the tests run with fake encoders; the real-corpus tests were run locally.
+- date: 2026-11-19
+  by: client
+  type: accepted
+  channel: client meeting
+  text: Konrad accepted the updated spec of REQ-16 at the delivery of 2026-11-19.
+- date: 2026-11-19
+  by: client
+  type: signed-off
+  channel: client meeting
+  result: ✅
+  text: Konrad accepted the result of REQ-16 at the delivery of 2026-11-19 (verification of 2026-11-17).

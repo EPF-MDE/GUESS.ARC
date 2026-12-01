@@ -8,3 +8,36 @@ entries:
   title: Manifest for every set of vectors
   statement: Every set of vectors comes with a manifest (model, chunking rule, chapter list, silver `revision_id`s).
   text: 'Reconstructed from QUALITY.md: moved to the backlog in the weeks of 02/11 & 09/11 (§3 Log: "they were never committed"). Kept so the ID stays reserved; it comes back into a delivery when a sprint commits to it. QUALITY.md only gave this statement.'
+- date: 2026-11-16
+  by: team
+  type: revised
+  channel: sprint planning
+  title: Dataset metadata is the manifest
+  statement: 'The manifest is the dataset''s metadata: model, pooling, chapters, `revision_id`s, `created_at`.'
+  characteristic: Maintainability
+  metric: 5/5 fields stored in the `.npz` and read back by `load_chapter_embeddings`; the quality report carries the same `created_at`.
+  why: Konrad must be able to tell which model and which silver revision produced the vectors a forecast was trained on.
+  verification: 'Tests: `VectorisationTest.test_revision_ids_and_metadata_are_stored_and_read_back` (model, pooling, chapters, `revision_id`s, timezone-aware `created_at`), `test_quality_report_carries_the_created_at_of_its_dataset`; `CorruptDatasetTest` (metadata that doesn''t match the vectors triggers a full rebuild).'
+  when: Automatic (test suite)
+  owner: Team
+  delivery: 2026-11-19
+  recurring: true
+  text: 'Out of the backlog, committed for the delivery of 2026-11-19 (PR #115). The manifest is no separate file: it is the metadata stored in `chapter_embeddings.npz`.'
+- date: 2026-11-17
+  by: team
+  type: verified
+  channel: sprint
+  result: ✅
+  evidence: 'PR #115. `pytest`: 202 passed, 0 skipped.'
+  text: The real `.npz` holds `chapters`, `revision_ids`, `embeddings`, `model`, `dimension`, `pooling`, `created_at`, `skipped_chapters`, `skipped_reasons`.
+- date: 2026-11-19
+  by: client
+  type: accepted
+  channel: client meeting
+  text: Konrad accepted the updated spec of REQ-17 at the delivery of 2026-11-19.
+- date: 2026-11-19
+  by: client
+  type: signed-off
+  channel: client meeting
+  result: ✅
+  text: Konrad accepted the result of REQ-17 at the delivery of 2026-11-19 (verification of 2026-11-17).

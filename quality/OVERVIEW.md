@@ -21,7 +21,7 @@ One line per requirement that ever existed. What must be reached now is in [CURR
 | REQ-13 | Entity extraction rerunnable from the README | 2026-11-12 | awaiting client | ⏳ | [requirements/REQ-13.yaml](requirements/REQ-13.yaml) |
 | REQ-14 | Entity dataset covers the whole corpus | 2026-11-12 | awaiting client | ⏳ | [requirements/REQ-14.yaml](requirements/REQ-14.yaml) |
 | REQ-15 | Registry limited to what the reader knows | 2026-11-12 | awaiting client | ⏳ | [requirements/REQ-15.yaml](requirements/REQ-15.yaml) |
-| REQ-16 | One Chapter Embedding per chapter | backlog | awaiting client | ⏳ | [requirements/REQ-16.yaml](requirements/REQ-16.yaml) |
-| REQ-17 | Manifest for every set of vectors | backlog | awaiting client | ⏳ | [requirements/REQ-17.yaml](requirements/REQ-17.yaml) |
-| REQ-18 | Vectorisation is reproducible | backlog | awaiting client | ⏳ | [requirements/REQ-18.yaml](requirements/REQ-18.yaml) |
+| REQ-16 | One Chapter Embedding per chapter | 2026-11-19 | signed off ✅ | ✅ | [requirements/REQ-16.yaml](requirements/REQ-16.yaml) |
+| REQ-17 | Dataset metadata is the manifest | 2026-11-19 | signed off ✅ | ✅ | [requirements/REQ-17.yaml](requirements/REQ-17.yaml) |
+| REQ-18 | Vectorisation is reproducible | 2026-11-19 | signed off ✅ | ✅ | [requirements/REQ-18.yaml](requirements/REQ-18.yaml) |
 | REQ-19 | Events extracted and traceable | backlog | awaiting client | ⏳ | [requirements/REQ-19.yaml](requirements/REQ-19.yaml) |

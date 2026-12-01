@@ -264,3 +264,45 @@ The Registry only contains what the reader knows at chapter t (ADR 0002, `docs/a
 - **Latest result:** ⏳ not verified yet
 
 Thread: [requirements/REQ-15.yaml](requirements/REQ-15.yaml)
+
+## REQ-16 · One Chapter Embedding per chapter
+
+Each complete chapter with a Long Summary has exactly one Chapter embedding, and the others are listed with their reason.
+
+- **Characteristic:** Functional suitability
+- **Metric & threshold:** Over the silver corpus: the set of chapters with a Chapter embedding = the set of `complete: true` chapters whose Long Summary has at least one Scene; every other silver chapter is in `skipped_chapters` with a reason (`complete: false`, `Long Summary vide`); 0 duplicates, 0 NaN, every norm = 1 (± 1e-5).
+- **Why (client need):** The GRU reads one vector per chapter, in order; a missing or extra vector shifts the story, and an unexplained gap can't be handled when the GRU input is built.
+- **Verification:** Tests in `tests/test_vectorisation.py`: `VectorisationTest.test_one_unit_chapter_embedding_of_dimension_d_per_complete_chapter`, `test_skipped_chapters_are_stored_with_their_reason_and_have_no_chapter_embedding`, `test_chapter_sequence_has_no_unexplained_gap`. On the real corpus (local only, `data/` is not in CI): `RealSilverTest.test_one_finite_chapter_embedding_per_complete_silver_chapter` and `test_real_dataset_if_generated`, which compute the expected chapters with the ingestion's silver reader, not with vectorisation code.
+- **When:** Automatic (test suite) + before delivery
+- **Owner:** Team
+- **Delivery:** 2026-11-19
+- **Recurring:** yes
+- **Client status:** signed off ✅
+- **Latest result:** ✅ (2026-11-17)
+
+Evidence:
+
+PR #115, commit `3040305`. `pytest`: 202 passed, 0 skipped (local tests included). Real dataset `data/gold/vector/embeddings_quality.json`, `created_at` 2026-11-17T14:35:51Z.
+
+Thread: [requirements/REQ-16.yaml](requirements/REQ-16.yaml)
+
+## REQ-17 · Dataset metadata is the manifest
+
+The manifest is the dataset's metadata: model, pooling, chapters, `revision_id`s, `created_at`.
+
+- **Characteristic:** Maintainability
+- **Metric & threshold:** 5/5 fields stored in the `.npz` and read back by `load_chapter_embeddings`; the quality report carries the same `created_at`.
+- **Why (client need):** Konrad must be able to tell which model and which silver revision produced the vectors a forecast was trained on.
+- **Verification:** Tests: `VectorisationTest.test_revision_ids_and_metadata_are_stored_and_read_back` (model, pooling, chapters, `revision_id`s, timezone-aware `created_at`), `test_quality_report_carries_the_created_at_of_its_dataset`; `CorruptDatasetTest` (metadata that doesn't match the vectors triggers a full rebuild).
+- **When:** Automatic (test suite)
+- **Owner:** Team
+- **Delivery:** 2026-11-19
+- **Recurring:** yes
+- **Client status:** signed off ✅
+- **Latest result:** ✅ (2026-11-17)
+
+Evidence:
+
+PR #115. `pytest`: 202 passed, 0 skipped.
+
+Thread: [requirements/REQ-17.yaml](requirements/REQ-17.yaml)
