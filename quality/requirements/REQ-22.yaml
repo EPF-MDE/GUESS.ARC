@@ -1,0 +1,16 @@
+id: REQ-22
+entries:
+- date: 2026-12-01
+  by: team
+  type: proposed
+  channel: sprint planning
+  title: KG relations are correct
+  statement: The state facts and relation polarities of the KG are true at the chapter they are given for, and the key relations of the story are found at the right chapter.
+  characteristic: Functional suitability
+  metric: Precision >= 0.85 on 200 relations sampled at random, stratified by relation type, with a 95 % confidence interval; on a hand-written reference list of key relations, >= 0.80 found and >= 0.80 dated within +-1 chapter, and polarity sign correct; Krippendorff alpha >= 0.667 on a shared part of >= 50 relations if two people annotate.
+  why: A wrong relation state feeds the GRU a false history, so Konrad's forecasts get worse.
+  verification: Manual annotation of the sample and of the reference list, read against `kg_<t>.json`.
+  when: Before delivery
+  owner: Team
+  recurring: false
+  text: 'Criteria C7 and C8 of `docs/knowledge-graph.fr.md`. Thresholds are hypotheses to agree with the client. Capped by the Event extraction quality (REQ-19, thresholds proposed in #124).'

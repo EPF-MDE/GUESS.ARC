@@ -1,0 +1,16 @@
+id: REQ-20
+entries:
+- date: 2026-12-01
+  by: team
+  type: proposed
+  channel: sprint planning
+  title: KG(t) holds only what the reader knows at t
+  statement: 'KG(t) is built from KG(t-1), the Events of chapter t and Registry(t) only: no fact, relation or weight in `kg_<t>.json` uses information from a later chapter, and nothing known at t is lost.'
+  characteristic: Reliability
+  metric: 0 elements of any `kg_<t>.json` citing an Event of a chapter > t, and 0 differences in the prefix test (files built from chapters 1..t are byte-identical to those of the full build).
+  why: Future information in the GRU inputs would leak the answer and inflate the scores Konrad relies on (ADR 0002, REQ-10, REQ-15).
+  verification: 'Automatic test: evidence check on every file, and the prefix test of `docs/knowledge-graph.fr.md` §4.4 on the first and last chapter of each arc.'
+  when: Automatic (test suite)
+  owner: Team
+  recurring: true
+  text: 'Criterion C1 of `docs/knowledge-graph.fr.md`. Backlog until the KG is built: it depends on the full Event extraction (#125). Weights are calibrated on training chapters only, as REQ-10 requires.'

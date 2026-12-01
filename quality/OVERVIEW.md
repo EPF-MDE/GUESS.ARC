@@ -25,3 +25,7 @@ One line per requirement that ever existed. What must be reached now is in [CURR
 | REQ-17 | Manifest for every set of vectors | backlog | awaiting client | ⏳ | [requirements/REQ-17.yaml](requirements/REQ-17.yaml) |
 | REQ-18 | Vectorisation is reproducible | backlog | awaiting client | ⏳ | [requirements/REQ-18.yaml](requirements/REQ-18.yaml) |
 | REQ-19 | Events extracted and traceable | backlog | awaiting client | ⏳ | [requirements/REQ-19.yaml](requirements/REQ-19.yaml) |
+| REQ-20 | KG(t) holds only what the reader knows at t | backlog | awaiting client | ⏳ | [requirements/REQ-20.yaml](requirements/REQ-20.yaml) |
+| REQ-21 | Every KG fact traceable to its Events | backlog | awaiting client | ⏳ | [requirements/REQ-21.yaml](requirements/REQ-21.yaml) |
+| REQ-22 | KG relations are correct | backlog | awaiting client | ⏳ | [requirements/REQ-22.yaml](requirements/REQ-22.yaml) |
+| REQ-23 | The KG improves the forecasts | backlog | awaiting client | ⏳ | [requirements/REQ-23.yaml](requirements/REQ-23.yaml) |

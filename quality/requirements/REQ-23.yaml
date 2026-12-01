@@ -1,0 +1,16 @@
+id: REQ-23
+entries:
+- date: 2026-12-01
+  by: team
+  type: proposed
+  channel: sprint planning
+  title: The KG improves the forecasts
+  statement: Adding the KG features to the model improves the forecast of chapter t+1 Events, compared with the same model without the KG and with a recurrence baseline.
+  characteristic: Functional suitability
+  metric: On the chronological test split, F1 and Precision@K gain over (a) the model without KG and (b) the "recent Events repeat" baseline, with a 95 % bootstrap confidence interval (over test chapters) that excludes 0, for at least one of the variants delta-KG, KG(t), both.
+  why: Konrad must know whether the KG is worth its cost; the literature does not show it helps on fiction summaries.
+  verification: Ablation run on the test split, bootstrap over test chapters.
+  when: Before demo
+  owner: Team
+  recurring: false
+  text: Criterion C9 of `docs/knowledge-graph.fr.md`. If no variant beats both references, the KG is simplified or removed.

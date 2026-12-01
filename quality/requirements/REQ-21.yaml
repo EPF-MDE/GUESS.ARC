@@ -1,0 +1,16 @@
+id: REQ-21
+entries:
+- date: 2026-12-01
+  by: team
+  type: proposed
+  channel: sprint planning
+  title: Every KG fact traceable to its Events
+  statement: Every fact and every relation of KG(t) cites the Events that created or moved it, and through them their chapter and Scenes; the KG is rebuilt identically from the same Events and weights.
+  characteristic: Maintainability
+  metric: 100 % of facts and pairs whose every `evidence` id matches a line of `events.jsonl` in the cited chapter; 0 Event types of `event_types.json` without a weight in `configs/kg_weights.json`; two builds from the same inputs give identical files.
+  why: Konrad and the team must be able to check by hand why the KG says two characters are allies or enemies, and to rebuild it after we leave.
+  verification: Automatic test on the built files; build twice and compare fingerprints.
+  when: Automatic (test suite)
+  owner: Team
+  recurring: true
+  text: 'Criteria C2, C4 and C5 of `docs/knowledge-graph.fr.md`. The weights file is tied to `taxonomy_version`: the build refuses a Taxonomy that does not match.'
