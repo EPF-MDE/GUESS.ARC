@@ -1,6 +1,6 @@
 # Front : page du pipeline
 
-`pipeline.html` montre l'avancement de chaque étape du pipeline (vert : terminée, jaune : en cours, gris : pas commencée) et, pour les étapes qui tournent déjà, une démonstration sur un vrai chapitre : l'animation des sorties et, à côté, le code qui les produit, ligne par ligne.
+`pipeline.html` montre l'avancement de chaque étape du pipeline (vert : terminée, jaune : en cours, gris : pas commencée) et, pour les étapes qui tournent déjà, une démonstration sur un vrai chapitre : l'animation des sorties, avec une explication de chaque phase.
 
 ## Ouvrir la page en local
 
@@ -20,8 +20,7 @@ La page est aussi publiée comme Artifact sur claude.ai, où le schéma est rend
 |---|---|
 | `pipeline.html` | La page : statuts des étapes (tableau `STEPS` dans le script, classes `done` / `wip` / `todo` du schéma) et démonstrations |
 | `data/ent_1.json` | Trace du chapitre 1 pour l'Ingestion et les Entités |
-| `data/vec_1.json` | Trace du chapitre 1 pour la Vectorisation, plus la carte des 1 193 chapitres |
-| `data/code.json` | Extraits du code affichés à côté des animations |
+| `data/vec_1.json` | Trace du chapitre 1 pour la Vectorisation, avec ses plus proches voisins parmi les 1 193 chapitres |
 
 Les traces sont de vraies sorties du pipeline, générées par les scripts de `scripts/front/` et commitées : la page n'a besoin de rien relancer.
 
@@ -31,7 +30,6 @@ Depuis la racine du repo, avec le bronze en local (`data/bronze/chapters.jsonl`)
 
 | Script | Produit | Branche à utiliser |
 |---|---|---|
-| `python scripts/front/code_snippets.py` | `data/code.json` | n'importe laquelle (lit le code des autres branches par `git show`) |
 | `python scripts/front/ent_trace.py --chapter 1` | `data/ent_1.json` | `extraction/entities` tant qu'elle n'est pas mergée (lance le vrai `extract_entities` sur tout le corpus) |
 | `python scripts/front/vec_trace.py --chapter 1` | `data/vec_1.json` | `dataset/vectorisation` tant qu'elle n'est pas mergée (environ 15 min sur CPU) |
 
@@ -46,5 +44,4 @@ Dans `pipeline.html`, modifier :
 
 ## Limites connues
 
-- « Ouvrir dans VS Code » ouvre le fichier sur vscode.dev, à la ligne surlignée. Pour l'ouvrir dans l'appli, chacun saisit le chemin de son repo dans le champ à côté ; il reste dans son navigateur, rien n'est écrit dans la page. Le fichier doit être sur la branche actuellement checkout.
 - Les étapes sans code (Knowledge Graph, État narratif, Fusion, GRU, Classifieur, Évaluation) n'ont pas de démonstration.

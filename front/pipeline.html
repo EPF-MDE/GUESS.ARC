@@ -102,7 +102,7 @@ button, .btn { font: 500 13.5px var(--sans); padding: 8px 14px; border-radius: 7
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 button:disabled { opacity: .5; cursor: default; }
 .v-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 20px; }
-.repo-path { font: 12.5px var(--mono, ui-monospace, monospace); padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--sunken); color: var(--fg); flex: 1 1 220px; min-width: 0; max-width: 340px; }
+.pick-hint { margin: 0; padding: 18px 20px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; }
 .cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .cmd code { background: var(--sunken); border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; color: var(--fg); user-select: all; }
 .cmd button { padding: 4px 9px; font-size: 12px; }
@@ -137,7 +137,6 @@ canvas.strip.big { height: 34px; }
 .nb .c { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; }
 .nb .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .nb .s { font-family: var(--mono); text-align: right; font-variant-numeric: tabular-nums; }
-canvas.map { width: 100%; aspect-ratio: 4 / 3; max-width: 100%; display: block; }
 
 /* Entities */
 .ent-text { display: flex; flex-direction: column; gap: 10px; font-size: 13.5px; line-height: 1.65; padding: 12px; max-height: 420px; overflow: auto; }
@@ -160,18 +159,9 @@ mark { background: none; color: inherit; border-radius: 3px; padding: 0 1px; }
 .tag.new { border-color: var(--accent); }
 
 /* Trace: animation on the left, real source code on the right */
-.trace { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-@media (max-width: 860px) { .trace { grid-template-columns: minmax(0, 1fr); } }
-.code { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); }
-.code .src { position: relative; padding-block: 8px; max-height: 440px; overflow: auto; font: 12px/1.6 var(--mono); }
-.code .lines { width: max-content; min-width: 100%; }
-.code .ln { display: grid; grid-template-columns: 3.4em auto; padding-right: 14px; white-space: pre; transition: background .25s; }
-.code .ln .no { color: var(--muted); text-align: right; padding-right: 12px; user-select: none; }
-.code .ln.hl { background: var(--wip-soft); box-shadow: inset 3px 0 0 var(--wip); }
-.code .kw { color: var(--accent); font-weight: 500; }
-.code .str { color: var(--done); }
-.code .com { color: var(--muted); font-style: italic; }
-.code .step { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-top: 1px solid var(--line); color: var(--fg); min-height: 3.2em; }
+.trace { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start; }
+.narr { order: -1; }
+.narr .step { font-size: 13.5px; line-height: 1.5; padding: 10px 12px; color: var(--fg); min-height: 2.6em; }
 
 /* Placeholder for steps without output */
 .empty { border: 1.5px dashed var(--line); border-radius: 8px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
@@ -295,7 +285,9 @@ flowchart TD
 
   <nav class="chips" id="chips" aria-label="Étapes"></nav>
 
-  <article class="viewer" id="viewer" aria-live="polite">
+  <p class="pick-hint" id="pick-hint">Choisis une étape, sur le schéma ou dans la liste ci-dessus, pour voir son explication, sa démo et son code.</p>
+
+  <article class="viewer" id="viewer" aria-live="polite" hidden>
     <div class="v-head">
       <div class="v-title">
         <div class="row"><span class="pill" id="v-pill"></span><span class="mono" id="v-num" style="color:var(--muted)"></span></div>
@@ -325,34 +317,22 @@ flowchart TD
 <script>
 (function () {
   var REPO = "https://github.com/EPF-MDE/GUESS.ARC";
-  function vsc(branch, path, line) { return "https://vscode.dev/github/EPF-MDE/GUESS.ARC/blob/" + branch + "/" + path + (line ? "#L" + line : ""); }
-  // Chemin du repo saisi par chaque lecteur, gardé dans son navigateur : rien de personnel dans la page.
-  var PATH_KEY = "guessarc.localRepo";
-  function getLocal() { try { return (localStorage.getItem(PATH_KEY) || "").trim().replace(/\\/g, "/").replace(/\/+$/, ""); } catch (e) { return ""; } }
-  function setLocal(v) { try { localStorage.setItem(PATH_KEY, v); } catch (e) {} }
-  function vscLocal(path, line) { var L = getLocal(); return L ? "vscode://file" + (L.charAt(0) === "/" ? "" : "/") + L + "/" + path + (line ? ":" + line : "") : null; }
-  var cur = null, webBtn = null, appBtn = null;
-  function setTarget(branch, path, line) {
-    cur = { branch: branch, path: path, line: line };
-    if (webBtn) webBtn.href = vsc(branch, path, line);
-    if (appBtn) { var u = vscLocal(path, line); appBtn.hidden = !u; if (u) appBtn.href = u; }
-  }
   function issue(n) { return REPO + "/issues/" + n; }
 
   var STEPS = [
     { id: "ING", n: 0, name: "Ingestion", status: "done", inp: "API du wiki Fandom anglais", out: "Bronze (pages brutes) et silver (un fichier propre par chapitre, ~1 194 chapitres)",
       desc: "Télécharge la page du chapitre sur le wiki, l'archive telle quelle (bronze) puis en tire un résumé propre au format Markdown (silver).",
-      file: ["main", "src/guess_arc/ingestion/pipeline.py"], cmd: "python -m guess_arc.ingestion", demo: "ing" },
+      cmd: "python -m guess_arc.ingestion", demo: "ing" },
     { id: "VEC", n: 1, name: "Vectorisation du texte", status: "done", inp: "Résumés de la silver", out: "Un vecteur par chapitre, plus un rapport qualité",
       desc: "Découpe le Long Summary en scènes, encode chaque scène avec un encodeur gelé (bge-small, 384 dimensions), puis fait la moyenne pondérée par le nombre de tokens.",
-      file: ["dataset/vectorisation", "src/guess_arc/vectorisation/pipeline.py"], cmd: "python -m guess_arc.vectorisation", demo: "vec" },
+      cmd: "python -m guess_arc.vectorisation", demo: "vec" },
     { id: "ENT", n: 2, name: "Extraction des entités", status: "done", inp: "Bronze et données de référence", out: "Registry(t) : entités connues du lecteur au chapitre t, avec leurs noms et types",
       desc: "Repère les personnages, groupes et lieux cités dans le chapitre (liens du wiki, puis noms déjà connus), et construit Registry(t), ce que le lecteur connaît au chapitre t.",
-      file: ["extraction/entities", "src/guess_arc/entities/extraction.py"], cmd: "python -m guess_arc.entities", demo: "ent",
+      cmd: "python -m guess_arc.entities", demo: "ent",
       tickets: [[137, "ouvert", "Liens des notes de bas de page comptés comme Mentions"], [136, "ouvert", "Remplir reference/disguises.csv avec les Disguises confirmés"]] },
     { id: "EVT", n: 3, name: "Extraction des événements", status: "wip", inp: "Résumés de la silver et Registry(t)", out: "Événements de chaque chapitre : type et participants (via LLM)",
       desc: "Un LLM lit le résumé du chapitre et liste ses événements (combat, révélation, recrutement…) avec leurs participants, pris dans Registry(t).",
-      file: ["events/llm-backend", "src/guess_arc/events"], demo: "evt",
+      demo: "evt",
       tickets: [[116, "fermé", "Glossaire des événements, ADR 0004 et contexte du chapitre"], [117, "en cours", "Backend LLM interchangeable, température 0 et cache"], [118, "ouvert", "Découverte automatique des types d'événements"], [119, "ouvert", "Relire et figer la taxonomie v1"], [120, "ouvert", "Extraire les événements d'un chapitre de bout en bout"], [121, "ouvert", "Échantillon de validation et outil d'annotation"], [125, "ouvert", "Extraction complète des chapitres 1 à 1193"]] },
     { id: "KG", n: 4, name: "Knowledge Graph", status: "todo", inp: "Entités et événements des chapitres 1 … t", out: "KG(t) : relations entre entités au chapitre t",
       desc: "Relie les entités entre elles à partir des événements : qui combat qui, qui appartient à quel équipage, à la date t." },
@@ -426,6 +406,8 @@ flowchart TD
   function select(id, scroll) {
     if (!BY[id]) return;
     current = id; runToken++;
+    document.getElementById("viewer").hidden = false;
+    document.getElementById("pick-hint").hidden = true;
     chips.querySelectorAll(".chip").forEach(function (c) { c.setAttribute("aria-pressed", String(c.getAttribute("data-id") === id)); });
     markDiagram();
     try { history.replaceState(null, "", "#step-" + BY[id].n); } catch (e) {}
@@ -452,29 +434,14 @@ flowchart TD
     var actions = document.getElementById("v-actions"); actions.innerHTML = "";
     var body = document.getElementById("v-body"); body.innerHTML = "";
     var demo = s.demo || (s.same && BY[s.same].demo);
-    var src = s.file || (s.same && BY[s.same].file);
-    webBtn = appBtn = null;
     if (demo === "ing" || demo === "vec" || demo === "ent") {
       var run = el("button", { class: "primary", type: "button", text: "▶ Lancer sur le chapitre 1" });
       actions.appendChild(run);
       run.addEventListener("click", function () { DEMOS[demo](body, true); });
     }
-    if (src) {
-      actions.appendChild(webBtn = el("a", { class: "btn", target: "_blank", rel: "noopener", text: "Ouvrir dans VS Code ↗" }));
-      actions.appendChild(appBtn = el("a", { href: "#", style: "font-size:13px;color:var(--muted)", text: "dans l'appli" }));
-      var field = el("input", { class: "repo-path", type: "text", spellcheck: "false", placeholder: "Chemin local du repo (optionnel)", "aria-label": "Chemin local du repo GUESS.ARC, pour ouvrir le code dans l'appli VS Code" });
-      field.value = getLocal();
-      field.addEventListener("input", function () { setLocal(field.value); if (cur) setTarget(cur.branch, cur.path, cur.line); });
-      actions.appendChild(field);
-      setTarget(src[0], src[1]);
-    }
     if (s.cmd) {
       var code = el("code", { text: s.cmd });
       body.appendChild(el("div", { class: "cmd" }, ["Relancer en local, depuis la racine du repo :", code, copyBtn(s.cmd)]));
-    }
-    if (src) {
-      var sw = "git switch " + src[0];
-      if (src[0] !== "main" && getLocal()) body.appendChild(el("div", { class: "cmd" }, ["Le code est sur la branche", el("code", { text: src[0] }), "· change de branche puis ouvre", el("code", { text: src[1] }), ":", el("code", { text: sw }), copyBtn(sw)]));
     }
     if (demo && DEMOS[demo]) DEMOS[demo](body, false);
     else body.appendChild(el("div", { class: "empty" }, [el("h3", { text: "Pas encore commencé" }), el("p", { text: "Cette étape dépend des sorties des étapes précédentes. Rien à montrer pour l'instant." })]));
@@ -494,46 +461,21 @@ flowchart TD
   var DEMOS = {};
 
   // Code panel: shows the real source, highlights the lines doing the current phase
-  function hiPy(t) {
-    t = t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-    return t.replace(/(#.*$)|("(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|\b(def|return|if|else|elif|for|in|while|not|and|or|import|from|class|None|True|False|try|except|raise|lambda|with|continue|break|is)\b/g,
-      function (m, c, s, k) { return c ? '<span class="com">' + c + "</span>" : s ? '<span class="str">' + s + "</span>" : '<span class="kw">' + k + "</span>"; });
-  }
-  function codePanel(CODE) {
-    var l1 = el("span"), l2 = el("span");
-    var lines = el("div", { class: "lines" });
-    var src = el("div", { class: "src" }, [lines]);
+  // Explication de la phase en cours (le texte qui accompagnait autrefois le code)
+  function narration() {
     var cap = el("div", { class: "step" });
-    var box = el("div", { class: "box code" }, [el("div", { class: "lbl" }, [l1, l2]), src, cap]);
-    var curKey = null;
-    function show(key, pats, caption) {
-      var snip = CODE[key];
-      if (key !== curKey) {
-        curKey = key; lines.innerHTML = "";
-        snip.lines.forEach(function (t, i) { lines.appendChild(el("div", { class: "ln" }, [el("span", { class: "no", text: String(snip.start + i) }), el("span", { html: hiPy(t) || " " })])); });
-        l1.textContent = snip.path.replace("src/guess_arc/", "");
-        l2.textContent = "branche " + snip.branch;
-      }
-      var first = -1;
-      Array.prototype.forEach.call(lines.children, function (d, i) {
-        var on = pats.some(function (p) { return snip.lines[i].indexOf(p) >= 0; });
-        d.classList.toggle("hl", on); if (on && first < 0) first = i;
-      });
-      cap.textContent = caption || "";
-      if (first >= 0) src.scrollTop = Math.max(0, lines.children[first].offsetTop - src.clientHeight / 3);
-      if (webBtn) setTarget(snip.branch, snip.path, snip.start + Math.max(0, first));
-    }
-    return { el: box, show: show };
+    var box = el("div", { class: "box narr" }, [el("div", { class: "lbl" }, [el("span", { text: "Ce qui se passe" })]), cap]);
+    return { el: box, show: function (key, pats, caption) { cap.textContent = caption || ""; } };
   }
   function fail(slot, what) { return function () { slot.innerHTML = ""; errorBox(slot, what); }; }
 
   // 0 · Ingestion
   DEMOS.ing = function (body, animate) {
     var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:16px" }));
-    Promise.all([load("data/ent_1.json"), load("data/code.json")]).then(function (r) {
+    Promise.all([load("data/ent_1.json")]).then(function (r) {
       var d = r[0], tok = runToken;
       slot.innerHTML = "";
-      var code = codePanel(r[1]);
+      var code = narration();
       var sections = (d.wikitext.match(/^==\s*([^=]+?)\s*==\s*$/gm) || []).map(function (h) { return h.replace(/=/g, "").trim(); });
       var longSum = (d.silver.split("## Long Summary")[1] || "").split(/\n## /)[0];
       var words = longSum.split(/\s+/).filter(Boolean).length;
@@ -581,36 +523,13 @@ flowchart TD
     }
     ctx.globalAlpha = 1;
   }
-  function drawMap(cv, d) {
-    var dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
-    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-    var ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
-    var xs = d.map.map(function (p) { return p.x; }), ys = d.map.map(function (p) { return p.y; });
-    var x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
-    var pad = 14;
-    function X(v) { return pad + (v - x0) / (x1 - x0) * (w - 2 * pad); }
-    function Y(v) { return h - pad - (v - y0) / (y1 - y0) * (h - 2 * pad); }
-    var nb = {}; d.neighbours.forEach(function (n) { nb[n.chapter] = 1; });
-    ctx.fillStyle = css("--sunken"); ctx.fillRect(0, 0, w, h);
-    var muted = css("--todo");
-    d.map.forEach(function (p) { if (p.c === d.chapter || nb[p.c]) return; ctx.globalAlpha = .35; ctx.fillStyle = muted; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 2, 0, 7); ctx.fill(); });
-    ctx.globalAlpha = 1; ctx.fillStyle = css("--accent");
-    d.map.forEach(function (p) { if (!nb[p.c]) return; ctx.beginPath(); ctx.arc(X(p.x), Y(p.y), 3.5, 0, 7); ctx.fill(); });
-    var f = d.map.filter(function (p) { return p.c === d.chapter; })[0];
-    if (f) {
-      ctx.fillStyle = css("--pos"); ctx.strokeStyle = css("--fg"); ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.arc(X(f.x), Y(f.y), 6, 0, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = css("--fg"); ctx.font = "500 12px " + css("--mono");
-      var lx = X(f.x) + 10; if (lx + 50 > w) lx = X(f.x) - 56;
-      ctx.fillText("ch. " + d.chapter, lx, Y(f.y) + 4);
-    }
-  }
+
   DEMOS.vec = function (body, animate) {
     var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:18px" }));
-    Promise.all([load("data/vec_1.json"), load("data/code.json")]).then(function (r) {
+    Promise.all([load("data/vec_1.json")]).then(function (r) {
       var d = r[0], tok = runToken;
       slot.innerHTML = "";
-      var code = codePanel(r[1]);
+      var code = narration();
       var max = 0; d.chunks.forEach(function (c) { c.vector.forEach(function (v) { max = Math.max(max, Math.abs(v)); }); });
       max *= 0.6;
       slot.appendChild(el("p", { class: "src-note", text: "Chapitre " + d.chapter + " · " + d.title + " · " + d.scenes.length + " scènes, " + d.chunks.length + " chunks · encodeur " + d.model + " (fenêtre " + d.max_tokens + " tokens, " + d.dim + " dimensions). Le code envoie toutes les scènes à l'encodeur en un seul lot ; l'animation les montre une par une." }));
@@ -641,10 +560,7 @@ flowchart TD
         el("div", { class: "final", style: "padding:12px" }, [finalCv, el("div", { class: "scale" }, [el("span", { text: "dim 0" }), el("span", { text: "dim " + (d.dim - 1) })]), first])]);
       slot.appendChild(finalBox);
       var nbList = el("div", { class: "nb" }, d.neighbours.map(function (n) { return el("div", null, [el("span", { class: "c", text: "ch. " + n.chapter }), el("span", { class: "t", title: n.title + " · " + n.arc, text: n.title }), el("span", { class: "s", text: n.cos.toFixed(3) })]); }));
-      var map = el("canvas", { class: "map", "aria-label": "Carte de tous les chapitres, projection en 2 dimensions" });
-      var bottom = el("div", { class: "cols" }, [
-        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Chapitres les plus proches" }), el("span", { text: "cosinus" })]), nbList]),
-        el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Les " + d.map.length + " chapitres, projetés en 2D (ACP)" })]), map, el("div", { class: "src-note", style: "padding:8px 12px", text: "Orange : chapitre " + d.chapter + ". Bleu : ses 6 plus proches voisins. Gris : les autres chapitres." })])]);
+      var bottom = el("div", { class: "box" }, [el("div", { class: "lbl" }, [el("span", { text: "Chapitres les plus proches" }), el("span", { text: "cosinus" })]), nbList]);
       slot.appendChild(bottom);
 
       var FINAL = ["weights = np.array(", "pooled = weights @ vectors", "norm = np.linalg.norm(pooled)", "return (pooled / norm)"];
@@ -652,7 +568,6 @@ flowchart TD
         drawStrip(finalCv, d.embedding, Math.max.apply(null, d.embedding.map(Math.abs)) * 0.6);
         first.textContent = "[" + d.embedding.slice(0, 8).map(function (v) { return v.toFixed(3); }).join(", ") + ", … ]  ·  " + d.dim + " valeurs, norme 1";
         finalBox.style.opacity = 1; bottom.style.opacity = 1;
-        drawMap(map, d);
         code.show("vec", FINAL, "Moyenne des vecteurs pondérée par leur nombre de tokens, puis division par la norme : le vecteur du chapitre a une longueur de 1.");
       }
       if (!animate) { rows.forEach(function (x) { drawStrip(x.cv, x.c.vector, max); }); showFinal(); return; }
@@ -680,10 +595,10 @@ flowchart TD
   // 2 · Entités
   DEMOS.ent = function (body, animate) {
     var slot = body.querySelector(".demo") || body.appendChild(el("div", { class: "demo", style: "display:flex;flex-direction:column;gap:16px" }));
-    Promise.all([load("data/ent_1.json"), load("data/code.json")]).then(function (r) {
+    Promise.all([load("data/ent_1.json")]).then(function (r) {
       var d = r[0], tok = runToken;
       slot.innerHTML = "";
-      var code = codePanel(r[1]);
+      var code = narration();
       var known = {}; d.registry.forEach(function (x) { known[x.name] = x; });
       var surfaces = {}; d.alias_matches.forEach(function (m) { surfaces[m.surface] = m.entity; });
       var forms = Object.keys(surfaces).sort(function (a, b) { return b.length - a.length; });
@@ -777,7 +692,7 @@ flowchart TD
   // Start: hash or Vectorisation
   function fromHash() { var m = /^#step-(\d+)$/.exec(location.hash); var s = m && STEPS.filter(function (x) { return x.n === +m[1]; })[0]; return s ? s.id : null; }
   window.addEventListener("hashchange", function () { var id = fromHash(); if (id && id !== current) select(id, false); });
-  select(fromHash() || "VEC", false);
+  if (fromHash()) select(fromHash(), false);
 })();
 </script>
 <script>

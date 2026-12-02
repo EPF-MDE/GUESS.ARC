@@ -1,8 +1,8 @@
 """Trace de la Vectorisation d'un chapitre pour front/pipeline.html.
 
 Exécute le vrai code de guess_arc.vectorisation sur un chapitre (scènes, chunks,
-vecteurs, Chapter embedding), puis vectorise tout le corpus pour la carte et les
-plus proches voisins. Écrit front/data/vec_<n>.json. Environ 15 min sur CPU.
+vecteurs, Chapter embedding), puis vectorise tout le corpus pour trouver les plus
+proches voisins. Écrit front/data/vec_<n>.json. Environ 15 min sur CPU.
 
 Nécessite guess_arc.vectorisation (branche dataset/vectorisation tant qu'elle
 n'est pas mergée) et le bronze en local (data/bronze/chapters.jsonl).
@@ -74,9 +74,6 @@ def main() -> None:
             arcs.append(ch.arc or "Unknown")
             embs.append(chapter_embedding(scenes(ch.long_summary), enc))
     E = np.stack(embs)
-    X = E - E.mean(0)
-    _, _, vt = np.linalg.svd(X, full_matrices=False)
-    proj = X @ vt[:2].T
     sims = E @ final
     neighbours = [
         {"chapter": nums[k], "title": chapters[nums[k]].title, "arc": arcs[k], "cos": round(float(sims[k]), 4)}
@@ -89,12 +86,11 @@ def main() -> None:
         "scenes": scene_texts, "chunks": steps, "encode_ms": round(encode_ms),
         "embedding": [round(float(x), 4) for x in final],
         "neighbours": neighbours,
-        "map": [{"c": n, "a": a, "x": round(float(p[0]), 4), "y": round(float(p[1]), 4)} for n, a, p in zip(nums, arcs, proj)],
     }
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     path = OUT_DIR / f"vec_{focus}.json"
     path.write_text(json.dumps(out, ensure_ascii=False), encoding="utf-8")
-    print(f"{path} : {len(scene_texts)} scènes, {len(steps)} chunks, {len(nums)} chapitres sur la carte")
+    print(f"{path} : {len(scene_texts)} scènes, {len(steps)} chunks, {len(nums)} chapitres comparés")
 
 
 if __name__ == "__main__":
