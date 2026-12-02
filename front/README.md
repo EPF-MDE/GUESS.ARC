@@ -36,5 +36,5 @@ Dans `pipeline.html`, modifier :
 
 ## Limites connues
 
-- « Ouvrir dans VS Code » utilise le chemin local du repo (`LOCAL` dans le script) : il ne marche que sur la machine où ce chemin existe. Ailleurs, le lien « version web » ouvre le fichier sur vscode.dev.
+- « Ouvrir dans VS Code » ouvre le fichier sur vscode.dev, à la ligne surlignée. Pour l'ouvrir dans l'appli, chacun saisit le chemin de son repo dans le champ à côté ; il reste dans son navigateur, rien n'est écrit dans la page. Le fichier doit être sur la branche actuellement checkout.
 - Les étapes sans code (Knowledge Graph, État narratif, Fusion, GRU, Classifieur, Évaluation) n'ont pas de démonstration.

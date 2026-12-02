@@ -100,6 +100,7 @@ button, .btn { font: 500 13.5px var(--sans); padding: 8px 14px; border-radius: 7
 button.primary { background: var(--accent); border-color: var(--accent); color: var(--surface); }
 button:disabled { opacity: .5; cursor: default; }
 .v-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 20px; }
+.repo-path { font: 12.5px var(--mono, ui-monospace, monospace); padding: 7px 10px; border-radius: 7px; border: 1px solid var(--line); background: var(--sunken); color: var(--fg); flex: 1 1 220px; min-width: 0; max-width: 340px; }
 .cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
 .cmd code { background: var(--sunken); border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; color: var(--fg); user-select: all; }
 .cmd button { padding: 4px 9px; font-size: 12px; }
@@ -322,12 +323,18 @@ flowchart TD
 <script>
 (function () {
   var REPO = "https://github.com/EPF-MDE/GUESS.ARC";
-  var LOCAL = "C:/Users/tangu/OneDrive/Documents/EPF/5A/GUESS.ARC/";
-  function vsc(branch, path) { return "https://vscode.dev/github/EPF-MDE/GUESS.ARC/blob/" + branch + "/" + path; }
-  // Branche locale au moment de la publication : seuls ses fichiers existent sur le disque.
-  var HERE = { "main": 1 };
-  function vscLocal(branch, path, line) { return "vscode://file/" + (HERE[branch] ? LOCAL + path + (line ? ":" + line : "") : LOCAL.replace(/\/$/, "")); }
-  var vsBtn = null;
+  function vsc(branch, path, line) { return "https://vscode.dev/github/EPF-MDE/GUESS.ARC/blob/" + branch + "/" + path + (line ? "#L" + line : ""); }
+  // Chemin du repo saisi par chaque lecteur, gardé dans son navigateur : rien de personnel dans la page.
+  var PATH_KEY = "guessarc.localRepo";
+  function getLocal() { try { return (localStorage.getItem(PATH_KEY) || "").trim().replace(/\\/g, "/").replace(/\/+$/, ""); } catch (e) { return ""; } }
+  function setLocal(v) { try { localStorage.setItem(PATH_KEY, v); } catch (e) {} }
+  function vscLocal(path, line) { var L = getLocal(); return L ? "vscode://file" + (L.charAt(0) === "/" ? "" : "/") + L + "/" + path + (line ? ":" + line : "") : null; }
+  var cur = null, webBtn = null, appBtn = null;
+  function setTarget(branch, path, line) {
+    cur = { branch: branch, path: path, line: line };
+    if (webBtn) webBtn.href = vsc(branch, path, line);
+    if (appBtn) { var u = vscLocal(path, line); appBtn.hidden = !u; if (u) appBtn.href = u; }
+  }
   function issue(n) { return REPO + "/issues/" + n; }
 
   var STEPS = [
@@ -444,15 +451,20 @@ flowchart TD
     var body = document.getElementById("v-body"); body.innerHTML = "";
     var demo = s.demo || (s.same && BY[s.same].demo);
     var src = s.file || (s.same && BY[s.same].file);
-    vsBtn = null;
+    webBtn = appBtn = null;
     if (demo === "ing" || demo === "vec" || demo === "ent") {
       var run = el("button", { class: "primary", type: "button", text: "▶ Lancer sur le chapitre 1" });
       actions.appendChild(run);
       run.addEventListener("click", function () { DEMOS[demo](body, true); });
     }
     if (src) {
-      actions.appendChild(vsBtn = el("a", { class: "btn", href: vscLocal(src[0], src[1]), target: "_blank", rel: "noopener", text: HERE[src[0]] ? "Ouvrir dans VS Code" : "Ouvrir le repo dans VS Code" }));
-      actions.appendChild(el("a", { href: vsc(src[0], src[1]), target: "_blank", rel: "noopener", style: "font-size:13px;color:var(--muted)", text: "version web ↗" }));
+      actions.appendChild(webBtn = el("a", { class: "btn", target: "_blank", rel: "noopener", text: "Ouvrir dans VS Code ↗" }));
+      actions.appendChild(appBtn = el("a", { href: "#", style: "font-size:13px;color:var(--muted)", text: "dans l'appli" }));
+      var field = el("input", { class: "repo-path", type: "text", spellcheck: "false", placeholder: "Chemin local du repo (optionnel)", "aria-label": "Chemin local du repo GUESS.ARC, pour ouvrir le code dans l'appli VS Code" });
+      field.value = getLocal();
+      field.addEventListener("input", function () { setLocal(field.value); if (cur) setTarget(cur.branch, cur.path, cur.line); });
+      actions.appendChild(field);
+      setTarget(src[0], src[1]);
     }
     if (s.cmd) {
       var code = el("code", { text: s.cmd });
@@ -460,7 +472,7 @@ flowchart TD
     }
     if (src) {
       var sw = "git switch " + src[0];
-      if (!HERE[src[0]]) body.appendChild(el("div", { class: "cmd" }, ["Le code est sur la branche", el("code", { text: src[0] }), "· change de branche puis ouvre", el("code", { text: src[1] }), ":", el("code", { text: sw }), copyBtn(sw)]));
+      if (src[0] !== "main" && getLocal()) body.appendChild(el("div", { class: "cmd" }, ["Le code est sur la branche", el("code", { text: src[0] }), "· change de branche puis ouvre", el("code", { text: src[1] }), ":", el("code", { text: sw }), copyBtn(sw)]));
     }
     if (demo && DEMOS[demo]) DEMOS[demo](body, false);
     else body.appendChild(el("div", { class: "empty" }, [el("h3", { text: "Pas encore commencé" }), el("p", { text: "Cette étape dépend des sorties des étapes précédentes. Rien à montrer pour l'instant." })]));
@@ -507,7 +519,7 @@ flowchart TD
       });
       cap.textContent = caption || "";
       if (first >= 0) src.scrollTop = Math.max(0, lines.children[first].offsetTop - src.clientHeight / 3);
-      if (vsBtn) vsBtn.href = vscLocal(snip.branch, snip.path, snip.start + Math.max(0, first));
+      if (webBtn) setTarget(snip.branch, snip.path, snip.start + Math.max(0, first));
     }
     return { el: box, show: show };
   }
