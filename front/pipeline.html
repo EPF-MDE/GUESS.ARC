@@ -1,3 +1,5 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>GUESS.ARC Pipeline</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -776,5 +778,24 @@ flowchart TD
   function fromHash() { var m = /^#step-(\d+)$/.exec(location.hash); var s = m && STEPS.filter(function (x) { return x.n === +m[1]; })[0]; return s ? s.id : null; }
   window.addEventListener("hashchange", function () { var id = fromHash(); if (id && id !== current) select(id, false); });
   select(fromHash() || "VEC", false);
+})();
+</script>
+<script>
+// Hors claude.ai (ouverture en local via un serveur), personne ne dessine le schéma : on charge Mermaid nous-mêmes.
+(function () {
+  var pre = document.querySelector("pre.mermaid");
+  if (!pre || location.hostname.indexOf("claude") >= 0) return;
+  setTimeout(function () {
+    if (document.querySelector(".diagram svg")) return;
+    var s = document.createElement("script");
+    s.src = "https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js";
+    s.onload = function () {
+      var dark = document.documentElement.getAttribute("data-theme") === "dark" ||
+        (!document.documentElement.getAttribute("data-theme") && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
+      window.mermaid.initialize({ startOnLoad: false, securityLevel: "strict", theme: dark ? "dark" : "default" });
+      window.mermaid.run({ nodes: [pre] });
+    };
+    document.head.appendChild(s);
+  }, 800);
 })();
 </script>

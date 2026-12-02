@@ -2,7 +2,17 @@
 
 `pipeline.html` montre l'avancement de chaque étape du pipeline (vert : terminée, jaune : en cours, gris : pas commencée) et, pour les étapes qui tournent déjà, une démonstration sur un vrai chapitre : l'animation des sorties et, à côté, le code qui les produit, ligne par ligne.
 
-La page est publiée comme Artifact sur claude.ai : le schéma Mermaid y est rendu par la plateforme. Ouverte en local, elle s'affiche, mais le schéma reste en texte.
+## Ouvrir la page en local
+
+Depuis le dossier `front/` :
+
+```
+python -m http.server 8000
+```
+
+puis ouvrir http://localhost:8000/pipeline.html. Il faut passer par ce serveur : ouverte directement en double-cliquant, la page ne peut pas charger les données des démos. Une connexion Internet est nécessaire pour le schéma (Mermaid, chargé depuis un CDN) et les polices.
+
+La page est aussi publiée comme Artifact sur claude.ai, où le schéma est rendu par la plateforme.
 
 ## Contenu
 
