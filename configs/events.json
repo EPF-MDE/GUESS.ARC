@@ -1,0 +1,5 @@
+{
+  "discovery_model": "anthropic:claude-opus-5-5",
+  "discovery_effort": "high",
+  "extraction_model": ""
+}
