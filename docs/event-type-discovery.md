@@ -56,7 +56,10 @@ Both prompts live in `src/guess_arc/events/discovery.py`, with their Prompt vers
 | merge | `discovery-merge-v1.discovery-v1` | `0` (the whole sample) |
 
 The merge version includes the proposal version because it reads its answers. The
-Taxonomy version part of the key is `none`: there is no Taxonomy yet. All calls go
+Taxonomy version part of the key is `none`: there is no Taxonomy yet. The settings
+part is `effort-high_maxtokens-64000`; run 1 was made with the earlier limit of
+16000, so its answers sit under `effort-high_maxtokens-16000` and a new run makes
+fresh calls. All calls go
 through the cached backend (see the README, *LLM backend*): a rerun costs nothing, and
 any change to a prompt or schema needs a new Prompt version. The cache lives in
 `data/`, which is not committed: copy `data/bronze/llm/` to share the answers rather

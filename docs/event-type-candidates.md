@@ -1,6 +1,6 @@
 # Event type candidates (discovery run 1)
 
-Snapshot of `data/gold/events/event_type_candidates.csv` (not committed, like all of `data/`), for the review in #119. Produced by `python -m guess_arc.events.discovery` (#118) on 2026-11-30 with `anthropic:claude-opus-5-5` at effort `high`, Prompt versions `discovery-v1` and `discovery-merge-v1.discovery-v1`, on the 30 chapters of [`reference/discovery_sample.json`](../reference/discovery_sample.json). How it is built: [event-type-discovery.md](event-type-discovery.md).
+Snapshot of `data/gold/events/event_type_candidates.csv` (not committed, like all of `data/`), for the review in #119. Produced by `python -m guess_arc.events.discovery` (#118) on 2026-11-30 with `anthropic:claude-opus-5-5` at effort `high` and `max_tokens` 16000 (the limit before #117 raised it to 64000; every answer ended normally, none was cut short), Prompt versions `discovery-v1` and `discovery-merge-v1.discovery-v1`, on the 30 chapters of [`reference/discovery_sample.json`](../reference/discovery_sample.json). How it is built: [event-type-discovery.md](event-type-discovery.md).
 
 90 candidates, most often proposed first. *Chapters* = sample chapters (out of 30) that proposed the type; *votes* = member proposals flagged directed / undirected (a split vote is a point to settle in review).
 
