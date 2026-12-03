@@ -76,7 +76,6 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .diagram g.node.done, .diagram g.node.wip, .diagram g.node.todo { cursor: pointer; }
 .diagram g.node.done:hover rect, .diagram g.node.wip:hover rect, .diagram g.node.todo:hover rect { filter: brightness(.96); }
 .diagram g.node.is-selected rect { stroke: var(--accent) !important; stroke-width: 3px !important; }
-.rule { font-family: var(--mono); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 
 /* Step chips */
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -93,7 +92,7 @@ code, .mono { font-family: var(--mono); font-size: 12.5px; }
 .v-head { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: flex-start; justify-content: space-between; padding: 20px 22px; border-bottom: 1px solid var(--line); }
 .v-title { display: flex; flex-direction: column; gap: 6px; min-width: 0; flex: 1 1 380px; }
 .v-title .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.pill { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; }
+.pill { font: 500 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; border: 1px solid; white-space: nowrap; display: inline-block; }
 .pill.s-done { color: var(--done); background: var(--done-soft); border-color: var(--done); }
 .pill.s-wip { color: var(--wip); background: var(--wip-soft); border-color: var(--wip); }
 .pill.s-todo { color: var(--todo); background: var(--todo-soft); border-color: var(--todo); }
@@ -103,9 +102,6 @@ button.primary { background: var(--accent); border-color: var(--accent); color: 
 button:disabled { opacity: .5; cursor: default; }
 .v-body { padding: 20px 22px 24px; display: flex; flex-direction: column; gap: 20px; }
 .pick-hint { margin: 0; padding: 18px 20px; border: 1px dashed var(--line); border-radius: 10px; color: var(--muted); text-align: center; }
-.cmd { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
-.cmd code { background: var(--sunken); border: 1px solid var(--line); padding: 4px 8px; border-radius: 5px; color: var(--fg); user-select: all; }
-.cmd button { padding: 4px 9px; font-size: 12px; }
 .src-note { font-size: 12.5px; color: var(--muted); }
 
 .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
@@ -183,7 +179,6 @@ th { font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing
 td.n { font-family: var(--mono); color: var(--muted); font-variant-numeric: tabular-nums; width: 2.5em; }
 td b { font-weight: 600; }
 tr.s-todo td { color: var(--muted); }
-footer { font-size: 13px; color: var(--muted); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -299,8 +294,6 @@ flowchart TD
     <div class="v-body" id="v-body"></div>
   </article>
 
-  <p class="rule">Aucune information postérieure au chapitre t n'entre dans le modèle.</p>
-
   <section>
     <h2>Les blocs, un par un</h2>
     <div class="table-wrap">
@@ -311,7 +304,6 @@ flowchart TD
     </div>
   </section>
 
-  <footer>Les expériences activent les blocs un par un (texte seul, puis + événements, + Knowledge Graph, + GRU) pour mesurer ce que chacun apporte au score. Entraînement sur les premiers chapitres, test sur les suivants. Démonstrations : sorties réelles du pipeline sur le chapitre 1, générées le 1<sup>er</sup> décembre 2026.</footer>
 </main>
 
 <script>
@@ -322,13 +314,13 @@ flowchart TD
   var STEPS = [
     { id: "ING", n: 0, name: "Ingestion", status: "done", inp: "API du wiki Fandom anglais", out: "Bronze (pages brutes) et silver (un fichier propre par chapitre, ~1 194 chapitres)",
       desc: "Télécharge la page du chapitre sur le wiki, l'archive telle quelle (bronze) puis en tire un résumé propre au format Markdown (silver).",
-      cmd: "python -m guess_arc.ingestion", demo: "ing" },
+      demo: "ing" },
     { id: "VEC", n: 1, name: "Vectorisation du texte", status: "done", inp: "Résumés de la silver", out: "Un vecteur par chapitre, plus un rapport qualité",
       desc: "Découpe le Long Summary en scènes, encode chaque scène avec un encodeur gelé (bge-small, 384 dimensions), puis fait la moyenne pondérée par le nombre de tokens.",
-      cmd: "python -m guess_arc.vectorisation", demo: "vec" },
+      demo: "vec" },
     { id: "ENT", n: 2, name: "Extraction des entités", status: "done", inp: "Bronze et données de référence", out: "Registry(t) : entités connues du lecteur au chapitre t, avec leurs noms et types",
       desc: "Repère les personnages, groupes et lieux cités dans le chapitre (liens du wiki, puis noms déjà connus), et construit Registry(t), ce que le lecteur connaît au chapitre t.",
-      cmd: "python -m guess_arc.entities", demo: "ent",
+      demo: "ent",
       tickets: [[137, "ouvert", "Liens des notes de bas de page comptés comme Mentions"], [136, "ouvert", "Remplir reference/disguises.csv avec les Disguises confirmés"]] },
     { id: "EVT", n: 3, name: "Extraction des événements", status: "wip", inp: "Résumés de la silver et Registry(t)", out: "Événements de chaque chapitre : type et participants (via LLM)",
       desc: "Un LLM lit le résumé du chapitre et liste ses événements (combat, révélation, recrutement…) avec leurs participants, pris dans Registry(t).",
@@ -415,16 +407,6 @@ flowchart TD
     if (scroll) document.getElementById("viewer").scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "start" });
   }
 
-  function copyBtn(text) {
-    var b = el("button", { type: "button", text: "Copier" });
-    b.addEventListener("click", function () {
-      var done = function () { b.textContent = "Copié"; setTimeout(function () { b.textContent = "Copier"; }, 1400); };
-      try { navigator.clipboard.writeText(text).then(done, function () { b.previousSibling && window.getSelection().selectAllChildren(b.previousSibling); }); }
-      catch (e) { window.getSelection().selectAllChildren(b.previousSibling); }
-    });
-    return b;
-  }
-
   function render(s) {
     var pill = document.getElementById("v-pill");
     pill.className = "pill s-" + s.status; pill.textContent = LABEL[s.status];
@@ -438,10 +420,6 @@ flowchart TD
       var run = el("button", { class: "primary", type: "button", text: "▶ Lancer sur le chapitre 1" });
       actions.appendChild(run);
       run.addEventListener("click", function () { DEMOS[demo](body, true); });
-    }
-    if (s.cmd) {
-      var code = el("code", { text: s.cmd });
-      body.appendChild(el("div", { class: "cmd" }, ["Relancer en local, depuis la racine du repo :", code, copyBtn(s.cmd)]));
     }
     if (demo && DEMOS[demo]) DEMOS[demo](body, false);
     else body.appendChild(el("div", { class: "empty" }, [el("h3", { text: "Pas encore commencé" }), el("p", { text: "Cette étape dépend des sorties des étapes précédentes. Rien à montrer pour l'instant." })]));
