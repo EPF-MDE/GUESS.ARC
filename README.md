@@ -212,8 +212,15 @@ messages are in French, like the rest of the pipeline.
 `<task>_effort` is optional (Anthropic only: `low`, `medium`, `high`, `xhigh`, `max`).
 It sets how deeply the model thinks; without it, the API uses the model's default
 (`medium` on Claude Opus 5.5). Discovery uses `high` because the frozen Taxonomy shapes
-every later step. The effort changes the answers, so it is part of the model in the
-cache key (`anthropic:claude-opus-5-5.effort-high`).
+every later step. A provider that has no effort setting refuses `<task>_effort` with
+an explicit message.
+
+The Anthropic adapter allows up to 64000 output tokens (`max_tokens`), because
+thinking counts toward that limit and a high effort could otherwise cut the answer
+short. Only the tokens actually produced are billed. Above about 21k, the SDK
+refuses non-streaming requests, so the adapter streams the call. The effort and
+`max_tokens` change the answers, so they are a separate part of the cache key
+(`effort-high_maxtokens-64000`, below).
 
 `extraction_model` has **no default**: running the extraction on the 1193 chapters
 costs too much to happen with a model nobody chose. The team picks it by comparing
@@ -226,7 +233,9 @@ for the ~30 discovery chapters.
 Switching model means editing this file, nothing else. Known providers: `anthropic`.
 Adding one (another API, a local model) means writing one adapter class with a
 `model` attribute and a `complete(prompt, schema) -> str` method, and adding it to
-`PROVIDERS` in `llm.py`; callers don't change.
+`PROVIDERS` in `llm.py`; callers don't change. Optional: a `settings` dict of the
+request settings that change the answers (they go into the cache key), and
+`supports_effort = True` if the constructor accepts `effort=`.
 
 **API keys** come from the environment, never from a committed file. For Anthropic,
 set `ANTHROPIC_API_KEY` in the shell that runs the pipeline:
@@ -249,22 +258,28 @@ named in the cache key.
 
 **Response cache.** Every validated answer is stored under `data/bronze/llm/`, like
 the raw wikitext (an external source we archive), one file per key
-(model, Prompt version, Taxonomy version, chapter; see [CONTEXT.md](CONTEXT.md)):
+(model, request settings, Prompt version, Taxonomy version, chapter; see
+[CONTEXT.md](CONTEXT.md)):
 
 ```
-data/bronze/llm/<provider>/<model-name>/<prompt_version>/<taxonomy_version>/chapter_NNNN.json
+data/bronze/llm/<provider>/<model-name>/<settings>/<prompt_version>/<taxonomy_version>/chapter_NNNN.json
 ```
 
-A second run with the same key makes no network call. Changing any of the four
-parts (another model, a new prompt version, a new taxonomy version) makes a fresh
-call; the old answers stay on disk. The prompt text and the schema are not part of
+`<settings>` lists the adapter's request settings, sorted by name
+(`effort-high_maxtokens-64000`), or `default` when it has none. A second run with
+the same key makes no network call. Changing any part (another model, another effort
+or token limit, a new prompt version, a new taxonomy version) makes a fresh call;
+the old answers stay on disk. The prompt text and the schema are not part of
 the key, but each cached file stores their SHA-256 (`prompt_sha256`). If the prompt
 or the schema changed while the Prompt version did not, the cached answer is refused
 with `StructuredOutputError` (and no new call is made): **bump the Prompt version
 whenever you change a prompt or schema**. The cache is never rewritten: like the rest of bronze, it is
 append-only (ADR 0002); to get new answers, use a new version. `data/` is not
 committed, so each machine has its own cache: share it (copy the folder) rather than
-paying twice for the same calls.
+paying twice for the same calls. A cache file that cannot be read (truncated,
+edited by hand) stops the run with `StructuredOutputError` naming the file: move it
+out of `data/bronze/llm/` to make the call again. A malformed schema is reported
+before any call, so it costs nothing.
 
 ## Quality checks
 
@@ -301,7 +316,7 @@ corpus are skipped (`pytest -rs` shows why). The tests cover:
   Disguise candidates);
 - the LLM backend, with a fake backend that counts its calls and a fake Anthropic
   SDK client (no network): schema validation, the response cache and its
-  four-part key, the model chosen from the config, the request sent to Claude;
+  key (request settings included), corrupt cache files, the model chosen from the config, the request sent to Claude;
 - a check of every file in `data/bronze/` and `data/silver/`
   (skipped if the data hasn't been generated yet).
 

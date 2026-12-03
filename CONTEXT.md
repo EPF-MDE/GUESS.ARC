@@ -115,7 +115,7 @@ Liste fermée et versionnée des Event types (`event_types.json`), chacun avec s
 _Avoid_: ontologie, liste de types, Taxonomy Gold (ancienne approche abandonnée)
 
 **Prompt version**:
-Identifiant figé d'un prompt envoyé à un LLM et de son schéma de sortie (`extraction-v1`). Toute modification du texte ou du schéma impose une nouvelle Prompt version. Avec le modèle, la version de la Taxonomy et le chapitre, elle forme la clé du cache des réponses LLM.
+Identifiant figé d'un prompt envoyé à un LLM et de son schéma de sortie (`extraction-v1`). Toute modification du texte ou du schéma impose une nouvelle Prompt version. Avec le modèle, ses réglages (effort, `max_tokens`), la version de la Taxonomy et le chapitre, elle forme la clé du cache des réponses LLM.
 _Avoid_: version du template
 
 **Flashback event**:
